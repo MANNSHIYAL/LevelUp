@@ -1,0 +1,57 @@
+package com.hunter.system.data
+
+/** A punishment issued for a failed quest. Clear it before it expires or the loss doubles. */
+data class Penalty(
+    val id: String,
+    val title: String,
+    val detail: String,
+    val xpLoss: Int,
+    val expiresAtMs: Long
+)
+
+enum class Phase { FOCUS, BREAK }
+
+data class PomodoroState(
+    val blockId: String,
+    val key: String,
+    val phase: Phase,
+    val endsAtMs: Long
+)
+
+const val FOCUS_MS = 25 * 60_000L
+const val BREAK_MS = 5 * 60_000L
+
+/** Everything the player has earned or lost. Saved after every change. */
+data class GameState(
+    val installAtMs: Long,
+    /** Last date (ISO) whose streak result has been counted. */
+    val streakThrough: String,
+    val totalXp: Int = 0,
+    val gold: Int = 0,
+    val streak: Int = 0,
+    val bestStreak: Int = 0,
+    /** Keys look like "2026-12-07:workout". */
+    val done: Set<String> = emptySet(),
+    /** Quests already punished, so a failure is only punished once. */
+    val settled: Set<String> = emptySet(),
+    val bonusDays: Set<String> = emptySet(),
+    val statPoints: Map<String, Int> = emptyMap(),
+    val pomodoros: Map<String, Int> = emptyMap(),
+    val penalties: List<Penalty> = emptyList(),
+    val inventory: Map<String, Int> = emptyMap(),
+    val log: List<String> = emptyList()
+)
+
+data class ShopItem(val id: String, val name: String, val desc: String, val cost: Int, val autoUse: Boolean = false)
+
+object Shop {
+    val items = listOf(
+        ShopItem("pardon", "Penalty Pardon", "Wipes one pending penalty quest.", 100),
+        ShopItem("shield", "Streak Shield", "Automatically saves your streak after one bad day.", 200, autoUse = true),
+        ShopItem("social", "Social Pass (10 min)", "A guilt-free 10 minutes of social media. Enforced once app blocking arrives.", 60),
+        ShopItem("treat", "Cheat Meal", "One meal of your choice, guilt free.", 80),
+        ShopItem("movie", "Movie Night (1 hr)", "One hour of a show or film.", 150)
+    )
+
+    fun find(id: String) = items.firstOrNull { it.id == id }
+}

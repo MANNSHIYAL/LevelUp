@@ -1,0 +1,185 @@
+package com.hunter.system.data
+
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/** All game rules live here as pure functions: old state in, new state out. */
+object Engine {
+    const val STREAK_THRESHOLD = 0.8
+    const val PERFECT_BONUS_XP = 50
+    const val PERFECT_BONUS_GOLD = 25
+    const val ABANDON_LOSS = 5
+    private const val MAX_LOG = 40
+
+    private val zone: ZoneId get() = ZoneId.systemDefault()
+
+    private fun ms(t: LocalDateTime) = t.atZone(zone).toInstant().toEpochMilli()
+
+    fun keyOf(date: LocalDate, blockId: String) = "$date:$blockId"
+
+    fun xpMultiplier(streak: Int) = 1.0 + min(streak, 10) * 0.05
+
+    private fun GameState.addLog(msg: String) = copy(log = (listOf(msg) + log).take(MAX_LOG))
+
+    /** Clears a quest if its window is open and any required focus sessions are done. */
+    fun completeQuest(s: GameState, block: Block, at: LocalDateTime): GameState {
+        if (block.locked) return s
+        val date = at.toLocalDate()
+        val key = keyOf(date, block.id)
+        val nowMin = at.hour * 60 + at.minute
+        if (key in s.done || nowMin < block.startMin || nowMin >= block.endMin) return s
+        if ((s.pomodoros[key] ?: 0) < block.pomodoros) return s
+
+        val gain = (block.xp * xpMultiplier(s.streak)).roundToInt()
+        val gold = gain / 2
+        val stat = block.category.stat
+        val stats = if (stat != null) {
+            s.statPoints + (stat.name to ((s.statPoints[stat.name] ?: 0) + block.xp))
+        } else s.statPoints
+
+        var n = s.copy(
+            totalXp = s.totalXp + gain,
+            gold = s.gold + gold,
+            done = s.done + key,
+            statPoints = stats
+        ).addLog("+$gain XP, +$gold gold: ${block.title}")
+
+        val quests = Schedule.forDay(date.dayOfWeek).filter { !it.locked }
+        if (date.toString() !in n.bonusDays && quests.all { keyOf(date, it.id) in n.done }) {
+            n = n.copy(
+                totalXp = n.totalXp + PERFECT_BONUS_XP,
+                gold = n.gold + PERFECT_BONUS_GOLD,
+                bonusDays = n.bonusDays + date.toString()
+            ).addLog("PERFECT DAY! +$PERFECT_BONUS_XP XP, +$PERFECT_BONUS_GOLD gold")
+        }
+        return n
+    }
+
+    fun addPomodoro(s: GameState, key: String): GameState {
+        val count = (s.pomodoros[key] ?: 0) + 1
+        return s.copy(pomodoros = s.pomodoros + (key to count)).addLog("Focus session complete ($count)")
+    }
+
+    fun abandonFocus(s: GameState): GameState {
+        val lost = min(ABANDON_LOSS, s.totalXp)
+        return s.copy(totalXp = s.totalXp - lost).addLog("Focus abandoned. -$lost XP")
+    }
+
+    fun clearPenalty(s: GameState, id: String): GameState {
+        val p = s.penalties.firstOrNull { it.id == id } ?: return s
+        return s.copy(penalties = s.penalties.filterNot { it.id == id }).addLog("Penalty cleared: ${p.title}")
+    }
+
+    fun buy(s: GameState, itemId: String): GameState {
+        val item = Shop.find(itemId) ?: return s
+        if (s.gold < item.cost) return s
+        val count = (s.inventory[itemId] ?: 0) + 1
+        return s.copy(gold = s.gold - item.cost, inventory = s.inventory + (itemId to count))
+            .addLog("Bought: ${item.name}")
+    }
+
+    fun use(s: GameState, itemId: String): GameState {
+        val item = Shop.find(itemId) ?: return s
+        val have = s.inventory[itemId] ?: 0
+        if (have <= 0 || item.autoUse) return s
+        if (itemId == "pardon") {
+            val first = s.penalties.firstOrNull() ?: return s
+            return s.copy(
+                penalties = s.penalties.drop(1),
+                inventory = s.inventory + (itemId to have - 1)
+            ).addLog("Pardon used on: ${first.title}")
+        }
+        return s.copy(inventory = s.inventory + (itemId to have - 1)).addLog("Used: ${item.name}")
+    }
+
+    /** Punishes quests whose time ran out, expires old penalties and updates the streak. */
+    fun settle(s0: GameState, now: LocalDateTime): GameState {
+        var s = s0
+        val nowMs = ms(now)
+        val today = now.toLocalDate()
+        val installDate = Instant.ofEpochMilli(s.installAtMs).atZone(zone).toLocalDate()
+
+        var d = maxOf(installDate, today.minusDays(7))
+        while (!d.isAfter(today)) {
+            for (b in Schedule.forDay(d.dayOfWeek)) {
+                if (b.locked) continue
+                val key = keyOf(d, b.id)
+                val endAt = d.atStartOfDay().plusMinutes(b.endMin.toLong())
+                val endMs = ms(endAt)
+                if (endMs <= nowMs && endMs > s.installAtMs && key !in s.done && key !in s.settled) {
+                    s = applyMiss(s, b, d, endAt)
+                }
+            }
+            d = d.plusDays(1)
+        }
+
+        val expired = s.penalties.filter { it.expiresAtMs <= nowMs }
+        if (expired.isNotEmpty()) {
+            var xp = s.totalXp
+            expired.forEach { xp = max(0, xp - it.xpLoss * 2) }
+            s = s.copy(totalXp = xp, penalties = s.penalties.filter { it.expiresAtMs > nowMs })
+                .addLog("PENALTY EXPIRED x${expired.size}. Double XP loss applied.")
+        }
+
+        var through = LocalDate.parse(s.streakThrough)
+        val yesterday = today.minusDays(1)
+        var guard = 0
+        while (through.isBefore(yesterday) && guard < 30) {
+            through = through.plusDays(1)
+            guard++
+            val quests = Schedule.forDay(through.dayOfWeek).filter { !it.locked }
+            val total = quests.sumOf { it.xp }
+            val got = quests.filter { keyOf(through, it.id) in s.done }.sumOf { it.xp }
+            val ok = total > 0 && got.toDouble() / total >= STREAK_THRESHOLD
+            val shields = s.inventory["shield"] ?: 0
+            s = when {
+                ok -> {
+                    val st = s.streak + 1
+                    s.copy(streak = st, bestStreak = max(s.bestStreak, st)).addLog("Streak: $st days")
+                }
+                shields > 0 -> s.copy(inventory = s.inventory + ("shield" to shields - 1))
+                    .addLog("Streak Shield consumed. Streak kept.")
+                s.streak > 0 -> s.copy(streak = 0).addLog("Streak broken. Cleared less than 80% of the day.")
+                else -> s
+            }
+        }
+        s = s.copy(streakThrough = through.toString())
+
+        val cutoff = today.minusDays(30).toString()
+        s = s.copy(
+            done = s.done.filter { it.take(10) >= cutoff }.toSet(),
+            settled = s.settled.filter { it.take(10) >= cutoff }.toSet(),
+            pomodoros = s.pomodoros.filterKeys { it.take(10) >= cutoff }
+        )
+        return s
+    }
+
+    private fun applyMiss(s: GameState, b: Block, d: LocalDate, endAt: LocalDateTime): GameState {
+        val loss = max(5, b.xp / 2)
+        val lost = min(loss, s.totalXp)
+        val (title, detail) = penaltyFor(b)
+        val expires = ms(endAt.toLocalDate().plusDays(1).atTime(23, 59))
+        val penalty = Penalty(keyOf(d, b.id), title, detail, loss, expires)
+        return s.copy(
+            totalXp = s.totalXp - lost,
+            settled = s.settled + penalty.id,
+            penalties = s.penalties + penalty
+        ).addLog("QUEST FAILED: ${b.title}. -$lost XP. Penalty quest issued.")
+    }
+
+    private fun penaltyFor(b: Block): Pair<String, String> = when (b.category) {
+        Category.FITNESS -> "Penalty: Missed Training" to "Do 40 squats and 30 push-ups."
+        Category.STUDY -> "Penalty: Missed Study" to "Study for one extra 25 minute session, phone in another room."
+        Category.REVIEW -> "Penalty: Missed Recall" to "Write a 10 line summary of what you studied today."
+        Category.WAKE, Category.PREP -> "Penalty: Discipline Lapse" to "Hold a 2 minute plank, then tidy your room for 10 minutes."
+        Category.MEAL -> "Penalty: Fuel Neglected" to "Drink two glasses of water and take a 10 minute walk."
+        Category.LEISURE -> "Penalty: Life Skipped" to "Spend 20 minutes on a screen-free activity."
+        Category.SLEEP -> "Penalty: Late Night" to "Do a 10 minute screen-free wind-down before bed tonight."
+        else -> "Penalty" to "Do 20 squats."
+    }
+}
