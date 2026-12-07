@@ -35,19 +35,32 @@ object Engine {
         if (key in s.done || nowMin < block.startMin || nowMin >= block.endMin) return s
         if ((s.pomodoros[key] ?: 0) < block.pomodoros) return s
 
-        val gain = (block.xp * xpMultiplier(s.streak)).roundToInt()
+        val buff = Spirits.xpBuff(s, block.category)
+        val gain = (block.xp * xpMultiplier(s.streak) * (1.0 + buff)).roundToInt()
         val gold = gain / 2
         val stat = block.category.stat
         val stats = if (stat != null) {
             s.statPoints + (stat.name to ((s.statPoints[stat.name] ?: 0) + block.xp))
         } else s.statPoints
 
+        val hunterLevel = Leveling.info(s.totalXp).level
+        var bonds = s.spiritBond
+        val own = Spirits.forCategory(block.category)
+        if (own != null && Spirits.unlocked(own, hunterLevel)) {
+            bonds = bonds + (own.id to ((bonds[own.id] ?: 0) + block.xp))
+        }
+        if (Spirits.unlocked(Spirits.dragon, hunterLevel)) {
+            bonds = bonds + (Spirits.dragon.id to ((bonds[Spirits.dragon.id] ?: 0) + block.xp))
+        }
+        val note = if (buff > 0) " (spirits +${(buff * 100).roundToInt()}%)" else ""
+
         var n = s.copy(
             totalXp = s.totalXp + gain,
             gold = s.gold + gold,
             done = s.done + key,
-            statPoints = stats
-        ).addLog("+$gain XP, +$gold gold: ${block.title}")
+            statPoints = stats,
+            spiritBond = bonds
+        ).addLog("+$gain XP, +$gold gold: ${block.title}$note")
 
         val quests = Schedule.forDay(date.dayOfWeek).filter { !it.locked }
         if (date.toString() !in n.bonusDays && quests.all { keyOf(date, it.id) in n.done }) {
@@ -83,7 +96,7 @@ object Engine {
             .addLog("Bought: ${item.name}")
     }
 
-    fun use(s: GameState, itemId: String): GameState {
+    fun use(s: GameState, itemId: String, today: LocalDate = LocalDate.now()): GameState {
         val item = Shop.find(itemId) ?: return s
         val have = s.inventory[itemId] ?: 0
         if (have <= 0 || item.autoUse) return s
@@ -93,6 +106,14 @@ object Engine {
                 penalties = s.penalties.drop(1),
                 inventory = s.inventory + (itemId to have - 1)
             ).addLog("Pardon used on: ${first.title}")
+        }
+        if (itemId == "social") {
+            val k = today.toString()
+            val extra = (s.socialBonus[k] ?: 0) + 10
+            return s.copy(
+                inventory = s.inventory + (itemId to have - 1),
+                socialBonus = s.socialBonus + (k to extra)
+            ).addLog("Social Pass used: +10 social minutes today")
         }
         return s.copy(inventory = s.inventory + (itemId to have - 1)).addLog("Used: ${item.name}")
     }
@@ -165,7 +186,13 @@ object Engine {
         val (title, detail) = penaltyFor(b)
         val expires = ms(endAt.toLocalDate().plusDays(1).atTime(23, 59))
         val penalty = Penalty(keyOf(d, b.id), title, detail, loss, expires)
+        val hunterLevel = Leveling.info(s.totalXp).level
+        val own = Spirits.forCategory(b.category)
+        val bonds = if (own != null && Spirits.unlocked(own, hunterLevel)) {
+            s.spiritBond + (own.id to max(0, (s.spiritBond[own.id] ?: 0) - 10))
+        } else s.spiritBond
         return s.copy(
+            spiritBond = bonds,
             totalXp = s.totalXp - lost,
             settled = s.settled + penalty.id,
             penalties = s.penalties + penalty

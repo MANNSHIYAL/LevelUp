@@ -39,6 +39,10 @@ data class GameState(
     val pomodoros: Map<String, Int> = emptyMap(),
     val penalties: List<Penalty> = emptyList(),
     val inventory: Map<String, Int> = emptyMap(),
+    /** Spirit id to bond points. */
+    val spiritBond: Map<String, Int> = emptyMap(),
+    /** ISO date to extra social media minutes bought with Social Passes. */
+    val socialBonus: Map<String, Int> = emptyMap(),
     val log: List<String> = emptyList()
 )
 
@@ -48,7 +52,7 @@ object Shop {
     val items = listOf(
         ShopItem("pardon", "Penalty Pardon", "Wipes one pending penalty quest.", 100),
         ShopItem("shield", "Streak Shield", "Automatically saves your streak after one bad day.", 200, autoUse = true),
-        ShopItem("social", "Social Pass (10 min)", "A guilt-free 10 minutes of social media. Enforced once app blocking arrives.", 60),
+        ShopItem("social", "Social Pass (10 min)", "Adds 10 minutes to today's social media budget. Only works in free windows.", 60),
         ShopItem("treat", "Cheat Meal", "One meal of your choice, guilt free.", 80),
         ShopItem("movie", "Movie Night (1 hr)", "One hour of a show or film.", 150)
     )

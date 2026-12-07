@@ -54,7 +54,7 @@ fun formatTime(min: Int): String {
     val h24 = (min / 60) % 24
     val m = min % 60
     val suffix = if (h24 < 12) "AM" else "PM"
-    val h12 = when (val h = h24 % 12) { 0 -> 12 else -> h }
+    val h12 = if (h24 % 12 == 0) 12 else h24 % 12
     return "%d:%02d %s".format(h12, m, suffix)
 }
 

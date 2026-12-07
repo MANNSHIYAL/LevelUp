@@ -67,6 +67,8 @@ class Store(context: Context) {
         o.put("statPoints", intMapToJson(s.statPoints))
         o.put("pomodoros", intMapToJson(s.pomodoros))
         o.put("inventory", intMapToJson(s.inventory))
+        o.put("spiritBond", intMapToJson(s.spiritBond))
+        o.put("socialBonus", intMapToJson(s.socialBonus))
         o.put("log", JSONArray(s.log))
         val pens = JSONArray()
         s.penalties.forEach { p ->
@@ -109,6 +111,8 @@ class Store(context: Context) {
             pomodoros = intMap(o.optJSONObject("pomodoros")),
             penalties = penalties,
             inventory = intMap(o.optJSONObject("inventory")),
+            spiritBond = intMap(o.optJSONObject("spiritBond")),
+            socialBonus = intMap(o.optJSONObject("socialBonus")),
             log = stringList(o.optJSONArray("log"))
         )
     }

@@ -103,5 +103,5 @@ class QuestViewModel(app: Application) : AndroidViewModel(app) {
 
     fun buy(itemId: String) = update { Engine.buy(it, itemId) }
 
-    fun use(itemId: String) = update { Engine.use(it, itemId) }
+    fun use(itemId: String) = update { Engine.use(it, itemId, LocalDate.now()) }
 }
