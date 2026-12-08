@@ -2,6 +2,7 @@ package com.hunter.system.ui
 
 import com.hunter.system.data.GameState
 import java.time.DayOfWeek
+import java.time.LocalDate
 
 /** The System talks to you. It is not nice about it. */
 object Taunts {
@@ -14,6 +15,23 @@ object Taunts {
         DayOfWeek.SATURDAY to "Rest day? The monsters do not rest.",
         DayOfWeek.SUNDAY to "Review. Reload. Rise again."
     )
+
+    private val quotes = listOf(
+        "I alone level up.",
+        "The only one who can beat you is the you of yesterday.",
+        "Discipline is choosing between what you want now and what you want most.",
+        "You do not rise to your goals. You fall to your systems.",
+        "Comfort is the dungeon that never ends.",
+        "Be the Hunter, not the prey of your phone.",
+        "Small quests. Cleared daily. That is how monarchs are made.",
+        "Your future rank is decided by tonight's choice.",
+        "Fatigue is a gate. Walk through it.",
+        "Nobody remembers the ones who stayed in bed.",
+        "Strength is built in the hours nobody applauds.",
+        "Every Hunter started at E-rank."
+    )
+
+    fun quoteOfDay(date: LocalDate): String = quotes[date.dayOfYear % quotes.size]
 
     fun pick(state: GameState, missed: Int, day: DayOfWeek): String = when {
         state.penalties.isNotEmpty() -> "THE SYSTEM DOES NOT FORGET. CLEAR YOUR PENALTY."

@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,12 +33,13 @@ fun SpiritScreen(state: GameState, modifier: Modifier = Modifier) {
             DimText("Each spirit bonds with one kind of quest. Clear those quests and it grows, boosting your XP. Fail them and it weakens. The Dragon grows with everything.")
         }
 
-        items(Spirits.all, key = { it.id }) { sp ->
+        itemsIndexed(Spirits.all, key = { _, sp -> sp.id }) { index, sp ->
             val awake = Spirits.unlocked(sp, hunterLevel)
             val bond = state.spiritBond[sp.id] ?: 0
             val lvl = Spirits.level(bond)
             val accent = if (awake) HunterColors.Gold else HunterColors.Dim
 
+            StaggerIn(index) {
             SystemPanel(accent = accent) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SpiritAvatar(sp.emoji, awake, size = 72.dp, color = HunterColors.Gold)
@@ -67,6 +68,7 @@ fun SpiritScreen(state: GameState, modifier: Modifier = Modifier) {
                     Spacer(Modifier.height(6.dp))
                     DimText("You are level $hunterLevel. Keep clearing quests.")
                 }
+            }
             }
         }
 

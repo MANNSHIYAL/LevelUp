@@ -27,7 +27,10 @@ Resume rule: finish the first unchecked item below, tick it, then move on.
   - `block/AdminReceiver.kt`: device-admin uninstall shield; tamper lock flag exists but defaults OFF until Step 6
   - `data/Spirits.kt`: 6 spirit animals, bond/level, XP buffs, weaken on failed quests
   - New UI: animated background, XP ring, corner-bracket panels, SPIRITS and GATE tabs, level-up popup, System taunts
-- [ ] **Step 5: Website blocking** (budget/sites list already in BlockConfig) (local VPN DNS filter so it works in every browser)
+- [x] **Step 5: Website blocking + UI v2** (v0.5.0)
+  - `block/WebShieldService.kt`: local VPN that only captures DNS (fake DNS 10.99.0.2). Blocked sites get NXDOMAIN when the Gate is closed; others are forwarded to 1.1.1.1 / 8.8.8.8. DoH provider hostnames are blocked so browsers fall back to it. Web time counts against the daily budget.
+  - Enabled from the GATE tab (one VPN consent); restarts on boot / app open if consent exists
+  - UI v2: particle background, awakening intro (typewriter), timeline quest log with live countdown ring, stat radar, portal on GATE tab, quest-cleared burst, red penalty takeover, sliding nav bar, staggered entrances (local VPN DNS filter so it works in every browser)
 - [ ] **Step 6: Windows desktop controller + secure pairing** (the only place limits can be changed; phone settings locked behind a pairing token)
 - [ ] **Step 7: Polish** (weekly review screen, ranks, animations, final checks)
 
@@ -35,5 +38,6 @@ Resume rule: finish the first unchecked item below, tick it, then move on.
 No Android SDK in the build sandbox, so the APK is built by GitHub Actions (`.github/workflows/build-apk.yml`). See `BUILD_APK.md`.
 
 ## Known limits
-- Steps 1 to 4 have not been compiled in this environment (no Android SDK available); open it in Android Studio and report any sync or build error.
+- Steps 1 to 5 have not been compiled in this environment (no Android SDK available); open it in Android Studio and report any sync or build error.
 - Quests can only be cleared while their time window is active.
+- Web Shield limits: Chrome 'Secure DNS' or Android 'Private DNS' (strict) can hide lookups from the filter; apps/OS DNS caching lets an already-resolved site keep working for its TTL; VPN can still be switched off in Settings until Step 6 (tamper lock).

@@ -72,6 +72,7 @@ object BlockStore {
         return p.getLong("usedMs", 0L)
     }
 
+    @Synchronized
     fun addUsed(ctx: Context, ms: Long) {
         val p = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
         val today = LocalDate.now().toString()

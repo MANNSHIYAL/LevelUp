@@ -83,7 +83,10 @@ fun GameBackground(modifier: Modifier = Modifier, content: @Composable () -> Uni
                     center = c2
                 )
             }
-    ) { content() }
+    ) {
+        ParticleField(HunterColors.Neon)
+        content()
+    }
 }
 
 /** The System window: dark glass panel with glowing corner brackets. */
