@@ -1,6 +1,8 @@
 package com.hunter.system.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -41,9 +43,11 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.hunter.system.FeatureFlags
 import com.hunter.system.QuestViewModel
 import com.hunter.system.data.Leveling
 import com.hunter.system.data.Penalty
@@ -52,21 +56,28 @@ import com.hunter.system.data.Spirits
 
 private class Cheer(val title: String, val sub: String)
 
-private val NAV_ITEMS = listOf(
-    "◈" to "STATUS",
-    "⚔" to "QUESTS",
-    "🐺" to "SPIRITS",
-    "⛩" to "GATE",
-    "◆" to "SHOP"
-)
+private enum class Tab(val icon: String, val label: String) {
+    STATUS("◈", "STATUS"),
+    QUESTS("⚔", "QUESTS"),
+    SPIRITS("🐺", "SPIRITS"),
+    GATE("⛩", "GATE"),
+    SHOP("◆", "SHOP")
+}
 
 @Composable
 fun HunterApp(vm: QuestViewModel = viewModel()) {
+    val ctx = LocalContext.current
     val now by vm.now.collectAsState()
     val state by vm.state.collectAsState()
     val pomo by vm.pomo.collectAsState()
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tabIdx by rememberSaveable { mutableIntStateOf(0) }
     var splash by rememberSaveable { mutableStateOf(true) }
+    var showSetup by remember { mutableStateOf(false) }
+    var setupChecked by rememberSaveable { mutableStateOf(false) }
+
+    // The GATE tab only exists while FeatureFlags.GATE_TAB is on. Its code is untouched.
+    val tabs = remember { Tab.values().filter { it != Tab.GATE || FeatureFlags.GATE_TAB } }
+    val tab = tabs[tabIdx.coerceIn(0, tabs.lastIndex)]
 
     val blocks = remember(now.toLocalDate()) { Schedule.forDay(now.dayOfWeek) }
     val actions = remember {
@@ -77,6 +88,15 @@ fun HunterApp(vm: QuestViewModel = viewModel()) {
             clearPenalty = { vm.clearPenalty(it) }
         )
     }
+
+    // Open the setup screen once after the intro if something still needs doing.
+    LaunchedEffect(splash) {
+        if (!splash && !setupChecked) {
+            setupChecked = true
+            if (SetupChecks.missing(ctx).isNotEmpty()) showSetup = true
+        }
+    }
+    BackHandler(enabled = showSetup) { showSetup = false }
 
     // Level-up popup. The first value seen is the starting level, so nothing pops on launch.
     val info = Leveling.info(state.totalXp)
@@ -121,7 +141,7 @@ fun HunterApp(vm: QuestViewModel = viewModel()) {
                 } else {
                     Scaffold(
                         containerColor = Color.Transparent,
-                        bottomBar = { HunterNavBar(tab) { tab = it } }
+                        bottomBar = { HunterNavBar(tabs, tabs.indexOf(tab)) { tabIdx = it } }
                     ) { padding ->
                         val m = Modifier.padding(padding)
                         AnimatedContent(
@@ -133,11 +153,11 @@ fun HunterApp(vm: QuestViewModel = viewModel()) {
                             label = "tabs"
                         ) { t ->
                             when (t) {
-                                0 -> StatusScreen(now, blocks, state, m)
-                                1 -> QuestScreen(now, blocks, state, pomo, actions, m)
-                                2 -> SpiritScreen(state, m)
-                                3 -> GateScreen(now, state, pomo, m)
-                                else -> ShopScreen(state, onBuy = { vm.buy(it) }, onUse = { vm.use(it) }, modifier = m)
+                                Tab.STATUS -> StatusScreen(now, blocks, state, { showSetup = true }, m)
+                                Tab.QUESTS -> QuestScreen(now, blocks, state, pomo, actions, m)
+                                Tab.SPIRITS -> SpiritScreen(state, m)
+                                Tab.GATE -> GateScreen(now, state, pomo, m)
+                                Tab.SHOP -> ShopScreen(state, onBuy = { vm.buy(it) }, onUse = { vm.use(it) }, modifier = m)
                             }
                         }
                     }
@@ -146,6 +166,13 @@ fun HunterApp(vm: QuestViewModel = viewModel()) {
         }
 
         if (!splash) {
+            AnimatedVisibility(
+                visible = showSetup,
+                enter = fadeIn(tween(250)) + slideInVertically(tween(250)) { it / 10 },
+                exit = fadeOut(tween(150))
+            ) {
+                SetupSheet(now) { showSetup = false }
+            }
             cheer?.let { c ->
                 Celebration(c.title, c.sub, HunterColors.Gold) { cheer = null }
             }
@@ -170,7 +197,7 @@ fun HunterApp(vm: QuestViewModel = viewModel()) {
 
 /** Bottom bar with a glowing line that slides to the selected tab. */
 @Composable
-private fun HunterNavBar(selected: Int, onSelect: (Int) -> Unit) {
+private fun HunterNavBar(tabs: List<Tab>, selected: Int, onSelect: (Int) -> Unit) {
     val pos by animateFloatAsState(
         selected.toFloat(),
         spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
@@ -186,7 +213,7 @@ private fun HunterNavBar(selected: Int, onSelect: (Int) -> Unit) {
             Modifier
                 .fillMaxWidth()
                 .drawBehind {
-                    val w = size.width / NAV_ITEMS.size
+                    val w = size.width / tabs.size
                     val cx = w * (pos + 0.5f)
                     drawLine(
                         Brush.horizontalGradient(
@@ -200,7 +227,7 @@ private fun HunterNavBar(selected: Int, onSelect: (Int) -> Unit) {
                     )
                 }
         ) {
-            NAV_ITEMS.forEachIndexed { i, item ->
+            tabs.forEachIndexed { i, item ->
                 val sel = i == selected
                 val sc by animateFloatAsState(
                     if (sel) 1.25f else 1f,
@@ -214,9 +241,9 @@ private fun HunterNavBar(selected: Int, onSelect: (Int) -> Unit) {
                         .padding(vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(item.first, fontSize = 20.sp, modifier = Modifier.scale(sc))
+                    Text(item.icon, fontSize = 20.sp, modifier = Modifier.scale(sc))
                     Text(
-                        item.second,
+                        item.label,
                         color = if (sel) HunterColors.Neon else HunterColors.Dim,
                         style = MaterialTheme.typography.labelSmall
                     )

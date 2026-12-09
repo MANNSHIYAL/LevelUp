@@ -1,0 +1,25 @@
+{
+  "name": "hunter-architect",
+  "version": "0.6.0",
+  "description": "The Architect: desktop controller for the Hunter System",
+  "main": "main.js",
+  "author": "Hunter System",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.hunter.architect",
+    "productName": "The Architect",
+    "artifactName": "TheArchitect-${version}.exe",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "preload.js", "src/**/*", "renderer/**/*", "package.json"],
+    "win": { "icon": "build/icon.png", "target": [{ "target": "portable", "arch": ["x64"] }] }
+  }
+}

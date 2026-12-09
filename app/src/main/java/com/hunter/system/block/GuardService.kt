@@ -20,6 +20,7 @@ import com.hunter.system.R
 import com.hunter.system.data.GameState
 import com.hunter.system.data.PomodoroState
 import com.hunter.system.data.Store
+import com.hunter.system.link.LinkServer
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -50,6 +51,7 @@ class GuardService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        LinkServer.ensureStarted(this)
         handler.removeCallbacks(tick)
         handler.post(tick)
     }
@@ -98,14 +100,15 @@ class GuardService : AccessibilityService() {
             return
         }
 
+        LinkServer.tick(this)
         val cfg = BlockStore.load(this)
 
         if (cfg.tamperLock && pkg in TAMPER_PACKAGES) {
-            val label = getString(R.string.app_name)
-            if (root.findAccessibilityNodeInfosByText(label).isNotEmpty()) {
+            val labels = listOf(getString(R.string.app_name), getString(R.string.guard_label), "Hunter Web Shield")
+            if (labels.any { root.findAccessibilityNodeInfosByText(it).isNotEmpty() }) {
                 showOverlay(
                     "TAMPER LOCK",
-                    "Settings for the Hunter System are sealed. Only the desktop controller can unlock them."
+                    "Settings for the Hunter System are sealed by the Architect. Only the desktop controller can lift the lock."
                 )
                 return
             }

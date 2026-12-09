@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import com.hunter.system.block.WebShield
+import com.hunter.system.link.LinkServer
 import com.hunter.system.reminders.NotificationHelper
 import com.hunter.system.reminders.Reminders
 import com.hunter.system.ui.HunterApp
@@ -42,5 +43,6 @@ class MainActivity : ComponentActivity() {
         // Re-plan alarms whenever the app is opened (also picks up permission changes).
         Reminders.scheduleAll(this)
         if (!WebShield.active) WebShield.startIfPermitted(this)
+        LinkServer.ensureStarted(this)
     }
 }

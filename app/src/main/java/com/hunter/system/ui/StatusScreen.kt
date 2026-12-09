@@ -43,6 +43,7 @@ fun StatusScreen(
     now: LocalDateTime,
     blocks: List<Block>,
     state: GameState,
+    onOpenSetup: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val nowMin = now.hour * 60 + now.minute
@@ -107,6 +108,9 @@ fun StatusScreen(
                 }
             }
         }
+
+        // Setup / link status. The full Gate lives on the desktop Architect.
+        item { StaggerIn(2) { LinkCard(now, onOpenSetup) } }
 
         // Today's mission with a progress ring.
         item {

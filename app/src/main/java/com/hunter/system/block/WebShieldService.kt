@@ -8,6 +8,7 @@ import android.os.SystemClock
 import com.hunter.system.data.GameState
 import com.hunter.system.data.PomodoroState
 import com.hunter.system.data.Store
+import com.hunter.system.link.LinkServer
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
@@ -101,6 +102,7 @@ class WebShieldService : VpnService() {
         tun = fd
         running = true
         WebShield.active = true
+        LinkServer.ensureStarted(this)
         worker = Thread { loop(fd) }.also {
             it.name = "web-shield"
             it.start()

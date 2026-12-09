@@ -41,3 +41,12 @@ No Android SDK in the build sandbox, so the APK is built by GitHub Actions (`.gi
 - Steps 1 to 5 have not been compiled in this environment (no Android SDK available); open it in Android Studio and report any sync or build error.
 - Quests can only be cleared while their time window is active.
 - Web Shield limits: Chrome 'Secure DNS' or Android 'Private DNS' (strict) can hide lookups from the filter; apps/OS DNS caching lets an already-resolved site keep working for its TTL; VPN can still be switched off in Settings until Step 6 (tamper lock).
+
+
+## Step 6 DONE: Windows Architect controller
+- Electron app (desktop/), Architect theme with six spirit animals, signed link protocol to the phone (see DESKTOP.md).
+- Phone GATE tab hidden via FeatureFlags.GATE_TAB=false; gate details live in the controller's Sanctum tab.
+- Phone: setup card + link screen, tamper lock, 72h emergency unlock.
+- Android code of this step is uncompiled locally; build via Actions and report any error.
+
+## Step 7 (next): weekly review, rank polish, final checks
