@@ -123,6 +123,16 @@ fun SetupSheet(now: LocalDateTime, onClose: () -> Unit) {
     val paired = LinkServer.isPaired(ctx)
     val tamper = BlockStore.load(ctx).tamperLock
 
+    // The device-admin screen quits at once if it is started as a new task, so it must be
+    // launched for a result from this activity (no NEW_TASK flag).
+    val adminLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
+    val adminIntent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+        .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, GuardStatus.adminComponent(ctx))
+        .putExtra(
+            DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+            "Prevents the Hunter System from being uninstalled on a weak moment."
+        )
+
     val vpnLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         WebShield.startIfPermitted(ctx)
     }
@@ -181,15 +191,12 @@ fun SetupSheet(now: LocalDateTime, onClose: () -> Unit) {
                         DimText("Stops the app being uninstalled on a weak moment.")
                         Spacer(Modifier.height(8.dp))
                         HunterButton("RAISE SHIELD", HunterColors.Gold) {
-                            open(
-                                ctx,
-                                Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
-                                    .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, GuardStatus.adminComponent(ctx))
-                                    .putExtra(
-                                        DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                                        "Prevents the Hunter System from being uninstalled on a weak moment."
-                                    )
-                            )
+                            try {
+                                adminLauncher.launch(adminIntent)
+                            } catch (e: Exception) {
+                                // Fall back to the security settings list on unusual phones.
+                                open(ctx, Intent(Settings.ACTION_SECURITY_SETTINGS))
+                            }
                         }
                     }
                 }
