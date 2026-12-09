@@ -16,6 +16,17 @@ android {
         versionName = "0.7.0"
     }
 
+    // A fixed signing key, so every build can be installed over the previous one.
+    // (GitHub makes a new random debug key on each run, which makes Android refuse the update.)
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("hunter-debug.keystore")
+            storePassword = "android"
+            keyAlias = "hunter"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false

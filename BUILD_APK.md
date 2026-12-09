@@ -10,3 +10,6 @@ GitHub builds the APK for you, free, in about 5 minutes.
 5. Send the APK to your phone (USB, Drive or email). Tap it. Android will ask you to allow installs from that source: allow it, then install.
 
 If the run fails (red cross), open it, copy the error text from the failed step and send it to me. I will fix it.
+
+## Updating the app
+From this version the APK is signed with a fixed key (app/hunter-debug.keystore, committed on purpose), so each new build installs over the old one and keeps your data. Builds made before this used a random key; moving to this one needs a single uninstall (see below).

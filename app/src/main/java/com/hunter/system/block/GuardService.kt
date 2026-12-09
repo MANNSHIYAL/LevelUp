@@ -219,10 +219,9 @@ class GuardService : AccessibilityService() {
 
     companion object {
         private val TAMPER_PACKAGES = setOf(
-            "com.android.settings",
-            "com.google.android.packageinstaller",
-            "com.android.packageinstaller",
-            "com.samsung.android.packageinstaller"
+            // The package installers are not listed: they show the app's name when UPDATING it,
+            // and the uninstall shield already stops removal.
+            "com.android.settings"
         )
     }
 }
