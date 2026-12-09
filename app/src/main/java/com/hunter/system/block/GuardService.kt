@@ -103,7 +103,9 @@ class GuardService : AccessibilityService() {
         LinkServer.tick(this)
         val cfg = BlockStore.load(this)
 
-        if (cfg.tamperLock && pkg in TAMPER_PACKAGES) {
+        // Until the uninstall shield is raised the setup is unfinished, so the lock must not
+        // close Android's "activate device admin" screen (it is in Settings and names this app).
+        if (cfg.tamperLock && pkg in TAMPER_PACKAGES && GuardStatus.isAdminActive(this)) {
             val labels = listOf(getString(R.string.app_name), getString(R.string.guard_label), "Hunter Web Shield")
             if (labels.any { root.findAccessibilityNodeInfosByText(it).isNotEmpty() }) {
                 showOverlay(
