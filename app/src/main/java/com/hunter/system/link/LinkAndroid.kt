@@ -158,11 +158,26 @@ class AndroidBackend(private val ctx: Context) : LinkBackend {
             .put("player", player)
             .put("spirits", spirits)
             .put("today", today)
+            .put("week", weekJson(state))
             .put("emergencyUnlockAt", emergency)
             .toString()
     }
 
     /** Every app with a launcher icon, plus the known social apps and anything already sealed. */
+
+    private fun weekJson(state: com.hunter.system.data.GameState): JSONObject {
+        val r = com.hunter.system.data.WeeklyReview.build(state, java.time.LocalDate.now())
+        val days = JSONArray()
+        for (d in r.days) {
+            days.put(
+                JSONObject().put("date", d.date.toString()).put("counted", d.counted)
+                    .put("done", d.questsDone).put("total", d.questsTotal).put("percent", d.percent)
+            )
+        }
+        return JSONObject().put("grade", r.grade).put("average", r.average)
+            .put("done", r.questsDone).put("total", r.questsTotal).put("verdict", r.verdict).put("days", days)
+    }
+
     private fun catalog(cfg: BlockConfig): JSONArray {
         val pm = ctx.packageManager
         val found = LinkedHashMap<String, String>()

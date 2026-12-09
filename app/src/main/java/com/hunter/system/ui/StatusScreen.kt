@@ -162,6 +162,8 @@ fun StatusScreen(
             }
         }
 
+        item { StaggerIn(3) { WeeklyCard(state, today) } }
+
         // Stat radar.
         item {
             StaggerIn(3) {

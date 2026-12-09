@@ -360,6 +360,16 @@
   }
 
   // ---------- Hunter ----------
+  function weekPanel(w) {
+    if (!w) return '';
+    const col = { S: 'good', A: 'good', B: '', C: '', D: 'bad', F: 'bad' }[w.grade] || '';
+    const names = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    return `<div class="panel rise" style="margin-bottom:22px"><h3 class="h">Weekly review</h3>
+      <div class="lockrow"><span class="big-h" style="margin:0;min-width:70px;text-align:center;color:var(--${col === 'bad' ? 'bad' : col === 'good' ? 'good' : 'gold-hi'})">${esc(w.grade)}</span>
+      <div style="flex:1"><b>${esc(w.verdict)}</b><p class="small dim" style="margin:4px 0 0">${w.done} of ${w.total} quests cleared · ${w.average}% average</p></div></div>
+      <div class="weekbars">${w.days.map((d, i) => `<div class="wb"><i class="${!d.counted ? 'na' : d.percent >= 80 ? 'g' : d.percent >= 50 ? 'y' : 'r'}" style="height:${d.counted ? Math.max(4, d.percent) : 4}%"></i><span>${names[i]}</span></div>`).join('')}</div></div>`;
+  }
+
   function hunter(c) {
     const st = S.st, p = st.player, CIRC = 2 * Math.PI * 80;
     const frac = p.xpNext ? Math.min(1, p.xp / p.xpNext) : 1;
@@ -371,6 +381,7 @@
         <div class="kv"><span>Total XP</span><b>${p.totalXp}</b></div><div class="kv"><span>Gold</span><b>${p.gold}</b></div>
         <div class="kv"><span>Streak</span><b>${p.streak} days</b></div><div class="kv"><span>Best streak</span><b>${p.bestStreak} days</b></div>
         <div class="kv"><span>Penalties pending</span><b>${p.penalties ? `<span class="chip bad">${p.penalties}</span>` : '<span class="chip good">none</span>'}</b></div></div></div>
+    ${weekPanel(st.week)}
     <div class="panel rise"><h3 class="h">Spirit companions</h3><div class="cols6">${st.spirits.map((s) => `<div class="panel spirit ${s.awake ? '' : 'asleep'}"><span class="emo">${s.emoji}</span><b>${esc(s.name)}</b><span class="ti">${esc(s.title)}</span>${s.awake ? `<span class="chip">Bond ${s.level}</span><p class="small dim" style="margin:8px 0 0">+${s.buff}% XP buff</p>` : `<span class="chip dim">Sleeps until level ${s.unlockLevel}</span>`}</div>`).join('')}</div></div>
     <div class="panel rise" style="margin-top:22px"><h3 class="h">Today's quests</h3>${st.today.map((q) => `<div class="quest ${q.status === 'ACTIVE' || q.status === 'active' ? 'active' : ''}"><span class="t">${mm(q.startMin)} – ${mm(q.endMin)}</span><span class="n">${esc(q.title)}</span><span class="chip ${/done|complete/i.test(q.status) ? 'good' : /fail|miss/i.test(q.status) ? 'bad' : 'dim'}">${esc(String(q.status).toLowerCase())}</span></div>`).join('') || '<div class="empty">No quests today.</div>'}</div>`;
   }

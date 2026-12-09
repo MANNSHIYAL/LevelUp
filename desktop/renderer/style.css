@@ -319,3 +319,10 @@ input[type=range] { width: 100%; accent-color: var(--gold); }
 .altar form, .altar .note, .altar .tag, .altar .title { position: relative; z-index: 2; }
 .orbit { z-index: 1; }
 .altar form .in { background: rgba(6, 5, 12, .92); }
+
+.weekbars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; height: 110px; margin-top: 18px; align-items: end; }
+.wb { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 6px; text-align: center; color: var(--dim); font-size: 11px; font-family: var(--display); letter-spacing: .1em; }
+.wb i { display: block; width: 100%; transition: height .9s cubic-bezier(.2,.8,.2,1); background: var(--dim); opacity: .5; }
+.wb i.g { background: linear-gradient(180deg, var(--good), #1f7a58); opacity: 1; box-shadow: 0 0 12px rgba(111,227,176,.4); }
+.wb i.y { background: linear-gradient(180deg, var(--gold-hi), var(--gold-dim)); opacity: 1; }
+.wb i.r { background: linear-gradient(180deg, var(--bad), #8a2234); opacity: 1; }

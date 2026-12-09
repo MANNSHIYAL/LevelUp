@@ -49,4 +49,9 @@ No Android SDK in the build sandbox, so the APK is built by GitHub Actions (`.gi
 - Phone: setup card + link screen, tamper lock, 72h emergency unlock.
 - Android code of this step is uncompiled locally; build via Actions and report any error.
 
-## Step 7 (next): weekly review, rank polish, final checks
+
+## Step 7 DONE: weekly review
+- WeeklyReview.kt (pure Kotlin, tested): Mon-Sun bars, grade S-F, best/weakest day, verdict.
+- Phone: WEEKLY REVIEW card on Status. Desktop: same panel on The Hunter tab (status JSON `week`).
+- Fixed: RAISE SHIELD (device-admin screen must be launched for result, not as new task).
+- Version 0.7.0. All planned steps are complete; further work is polish from your testing.

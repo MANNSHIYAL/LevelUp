@@ -30,7 +30,7 @@ import kotlin.math.abs
 object LinkProtocol {
     const val PORT = 8765
     const val APP_ID = "hunter-system"
-    const val APP_VERSION = "0.6.0"
+    const val APP_VERSION = "0.7.0"
     const val MAX_SKEW_MS = 5 * 60_000L
     const val PAIRING_WINDOW_MS = 5 * 60_000L
     const val MAX_PAIR_ATTEMPTS = 5
