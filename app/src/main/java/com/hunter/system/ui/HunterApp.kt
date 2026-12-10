@@ -51,6 +51,7 @@ import com.hunter.system.FeatureFlags
 import com.hunter.system.QuestViewModel
 import com.hunter.system.data.Leveling
 import com.hunter.system.data.Penalty
+import com.hunter.system.data.Plan
 import com.hunter.system.data.Schedule
 import com.hunter.system.data.Spirits
 
@@ -59,6 +60,7 @@ private class Cheer(val title: String, val sub: String)
 private enum class Tab(val icon: String, val label: String) {
     STATUS("◈", "STATUS"),
     QUESTS("⚔", "QUESTS"),
+    REVIEW("☰", "LOG"),
     SPIRITS("🐺", "SPIRITS"),
     GATE("⛩", "GATE"),
     SHOP("◆", "SHOP")
@@ -79,10 +81,11 @@ fun HunterApp(vm: QuestViewModel = viewModel()) {
     val tabs = remember { Tab.values().filter { it != Tab.GATE || FeatureFlags.GATE_TAB } }
     val tab = tabs[tabIdx.coerceIn(0, tabs.lastIndex)]
 
-    val blocks = remember(now.toLocalDate()) { Schedule.forDay(now.dayOfWeek) }
+    val blocks = remember(now.toLocalDate(), Plan.version) { Plan.forDate(now.toLocalDate()) }
     val actions = remember {
         QuestActions(
             complete = { vm.completeQuest(it) },
+            start = { vm.startQuest(it) },
             startFocus = { vm.startFocus(it) },
             abandonFocus = { vm.abandonFocus() },
             clearPenalty = { vm.clearPenalty(it) }
@@ -155,6 +158,7 @@ fun HunterApp(vm: QuestViewModel = viewModel()) {
                             when (t) {
                                 Tab.STATUS -> StatusScreen(now, blocks, state, { showSetup = true }, m)
                                 Tab.QUESTS -> QuestScreen(now, blocks, state, pomo, actions, m)
+                                Tab.REVIEW -> ReviewScreen(now.toLocalDate(), state, m)
                                 Tab.SPIRITS -> SpiritScreen(state, m)
                                 Tab.GATE -> GateScreen(now, state, pomo, m)
                                 Tab.SHOP -> ShopScreen(state, onBuy = { vm.buy(it) }, onUse = { vm.use(it) }, modifier = m)

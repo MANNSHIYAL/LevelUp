@@ -55,7 +55,7 @@ object WeeklyReview {
         val installDay = Instant.ofEpochMilli(s.installAtMs).atZone(zone).toLocalDate()
         val days = (0..6).map { i ->
             val d = monday.plusDays(i.toLong())
-            val blocks = Schedule.forDay(d.dayOfWeek).filter { !it.locked }
+            val blocks = Plan.questsFor(d)
             val done = blocks.filter { Engine.keyOf(d, it.id) in s.done }
             DayReview(
                 date = d,

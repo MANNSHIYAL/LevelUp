@@ -12,10 +12,11 @@ A Solo Leveling style life system: hourly quests, XP, ranks and (in later steps)
 ### Weekdays (Mon-Fri)
 | Time | Quest | XP |
 |---|---|---|
-| 5:30 - 5:45 | Wake Up Ritual | 15 |
-| 5:45 - 6:30 | Training (Push / Pull / Legs / Cardio+Core / Circuit) | 50 |
-| 6:30 - 7:30 | Dawn Study, 2 Pomodoros | 50 |
-| 7:30 - 8:00 | Shower & Get Ready | 10 |
+| 5:30 - 5:40 | Wake Up Ritual | 15 |
+| 5:40 - 6:05 | Morning Run (easy / intervals / tempo / strides) | 30 |
+| 6:05 - 6:45 | Training (Push / Pull / Legs / Core / Circuit) | 50 |
+| 6:45 - 7:40 | Dawn Study, 2 Pomodoros | 50 |
+| 7:40 - 8:00 | Shower & Get Ready | 10 |
 | 8:00 - 8:30 | Breakfast + Day Intent | 10 |
 | 8:30 - 19:30 | Office (locked) | - |
 | 19:30 - 20:30 | Fresh up & chores (locked) | - |

@@ -4,7 +4,7 @@ import com.hunter.system.data.Category
 import com.hunter.system.data.GameState
 import com.hunter.system.data.Phase
 import com.hunter.system.data.PomodoroState
-import com.hunter.system.data.Schedule
+import com.hunter.system.data.Plan
 import com.hunter.system.data.formatTime
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -12,7 +12,7 @@ import java.time.LocalDateTime
 /** Decides whether a blocked app may be used right now. Pure logic, no Android calls. */
 object BlockPolicy {
     /** Social media can only be opened in these slots, and only while budget remains. */
-    val freeCategories = setOf(Category.CHORES, Category.LEISURE)
+    val freeCategories = setOf(Category.CHORES, Category.LEISURE, Category.OCCASION)
 
     sealed class Verdict {
         object Allow : Verdict()
@@ -40,7 +40,7 @@ object BlockPolicy {
         }
 
         val nowMin = now.hour * 60 + now.minute
-        val block = Schedule.forDay(now.dayOfWeek).firstOrNull { nowMin >= it.startMin && nowMin < it.endMin }
+        val block = Plan.forDate(now.toLocalDate()).firstOrNull { nowMin >= it.startMin && nowMin < it.endMin }
         if (block != null && block.category !in freeCategories) {
             val title = if (block.category == Category.OFFICE) "DUNGEON IN PROGRESS" else "FOCUS LOCK"
             return Verdict.Deny(

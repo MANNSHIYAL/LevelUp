@@ -111,7 +111,7 @@ class AndroidBackend(private val ctx: Context) : LinkBackend {
 
         val nowMin = now.hour * 60 + now.minute
         val today = JSONArray()
-        for (b in Schedule.forDay(now.dayOfWeek)) {
+        for (b in com.hunter.system.data.Plan.forDate(now.toLocalDate())) {
             val st = if (b.locked) {
                 "LOCKED"
             } else {
@@ -159,11 +159,62 @@ class AndroidBackend(private val ctx: Context) : LinkBackend {
             .put("spirits", spirits)
             .put("today", today)
             .put("week", weekJson(state))
+            .put("occasions", occasionsJson())
+            .put("report", reportJson(state))
+            .put("plans", plansJson())
             .put("emergencyUnlockAt", emergency)
             .toString()
     }
 
     /** Every app with a launcher icon, plus the known social apps and anything already sealed. */
+
+    private fun occasionsJson(): JSONArray {
+        val a = JSONArray()
+        com.hunter.system.data.Plan.occasions().forEach {
+            a.put(
+                JSONObject().put("id", it.id).put("title", it.title).put("detail", it.detail)
+                    .put("date", it.date).put("startMin", it.startMin).put("endMin", it.endMin)
+            )
+        }
+        return a
+    }
+
+    /** For every day that has an occasion: how the day looks now, and what had to be skipped. */
+    private fun plansJson(): JSONObject {
+        val today = java.time.LocalDate.now()
+        val o = JSONObject()
+        val dates = com.hunter.system.data.Plan.occasions().map { it.date }.toSet()
+        for (ds in dates) {
+            val d = try { java.time.LocalDate.parse(ds) } catch (e: Exception) { continue }
+            if (d.isBefore(today)) continue
+            val blocks = JSONArray()
+            com.hunter.system.data.Plan.forDate(d).filter { it.category != com.hunter.system.data.Category.SLEEP || !it.locked }.forEach {
+                blocks.put(
+                    JSONObject().put("title", it.title).put("startMin", it.startMin).put("endMin", it.endMin)
+                        .put("locked", it.locked).put("occasion", it.category == com.hunter.system.data.Category.OCCASION)
+                )
+            }
+            val dropped = JSONArray(com.hunter.system.data.Plan.plannedDay(d)?.dropped.orEmpty())
+            o.put(ds, JSONObject().put("blocks", blocks).put("dropped", dropped))
+        }
+        return o
+    }
+
+    private fun reportJson(state: com.hunter.system.data.GameState): JSONObject {
+        val r = com.hunter.system.data.Report.build(state, java.time.LocalDate.now())
+        val cats = JSONArray()
+        r.byCategory.forEach {
+            val label = try { com.hunter.system.data.Category.valueOf(it.category).label } catch (e: Exception) { it.category }
+            cats.put(
+                JSONObject().put("name", label).put("done", it.done).put("missed", it.missed).put("percent", it.percent)
+                    .put("avgSeconds", it.avgSeconds).put("avgPlannedMin", it.avgPlannedMin)
+            )
+        }
+        return JSONObject().put("days", r.days).put("done", r.done).put("missed", r.missed).put("percent", r.percent)
+            .put("xp", r.xpEarned).put("bonusXp", r.bonusXp).put("timed", r.timed).put("avgTimePercent", r.avgTimePercent)
+            .put("thisWeek", r.thisWeekPercent).put("lastWeek", r.lastWeekPercent)
+            .put("byWeekday", JSONArray(r.byWeekday)).put("categories", cats).put("insights", JSONArray(r.insights))
+    }
 
     private fun weekJson(state: com.hunter.system.data.GameState): JSONObject {
         val r = com.hunter.system.data.WeeklyReview.build(state, java.time.LocalDate.now())
@@ -250,7 +301,19 @@ class AndroidBackend(private val ctx: Context) : LinkBackend {
             tamper = cfg["tamperLock"] as? Boolean ?: return "tamperLock must be true or false"
         }
 
+        var newOccasions: List<com.hunter.system.data.Occasion>? = null
+        if (cfg.containsKey("occasions")) {
+            com.hunter.system.data.PlanHost.ensure(ctx)
+            val list = cfg["occasions"] as? List<*> ?: return "occasions must be a list"
+            val (parsed, err) = com.hunter.system.data.OccasionRules.parse(
+                list, java.time.LocalDate.now(), com.hunter.system.data.Plan.occasions()
+            )
+            if (err != null) return err
+            newOccasions = parsed
+        }
+
         BlockStore.save(ctx, BlockConfig(apps, sites, budget, tamper, cur.version + 1))
+        newOccasions?.let { com.hunter.system.data.PlanHost.setOccasions(ctx, it) }
         return null
     }
 
@@ -280,6 +343,7 @@ object LinkServer {
     fun router(ctx: Context): LinkRouter {
         router?.let { return it }
         val app = ctx.applicationContext
+        com.hunter.system.data.PlanHost.ensure(app)
         val r = LinkRouter(PrefsVault(app), AndroidBackend(app))
         router = r
         return r

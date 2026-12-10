@@ -55,3 +55,15 @@ No Android SDK in the build sandbox, so the APK is built by GitHub Actions (`.gi
 - Phone: WEEKLY REVIEW card on Status. Desktop: same panel on The Hunter tab (status JSON `week`).
 - Fixed: RAISE SHIELD (device-admin screen must be launched for result, not as new task).
 - Version 0.7.0. All planned steps are complete; further work is polish from your testing.
+
+## Step 8 (feedback round), done in sub-steps, one zip each
+- 8.0 DONE desktop recovery when phone says "not paired" (Forget and bind again)
+- 8.1 DONE quest popup (details + penalty) + START/COMPLETE timer + history log (GameState.history)  - 8.2 DONE early-finish bonus (fitness/wake/prep/recall only, 40%-90% of planned time) + LOG tab (read-only past days)   - 8.3 DONE running
+- 8.4 special occasions + re-planning    - 8.5 progress report                - 8.6 Health Connect (Samsung Health syncs into it)
+
+- 8.3 DONE morning run: weekdays wake 5:30-5:40, run 5:40-6:05, training 6:05-6:45, study 6:45-7:40, get ready 7:40-8:00. Sunday has an easy run + 30 min mobility. Saturday's long run is the training itself.
+
+- 8.4a DONE (phone side of special occasions): data/Planner.kt (Plan, Planner.replan), data/PlanHost.kt (storage), every consumer reads Plan.forDate(). Occasions can only be created from the desktop; that UI/protocol is 8.4b (next).
+- 8.4 DONE: desktop Occasions tab (add/cancel, preview of the rearranged day after Proclaim); phone validates (OccasionRules) and re-plans. Occasion windows count as free for the social gate (within budget).
+- 8.5 DONE: progress report (data/Report.kt, tested). Phone: LOG tab > REPORT. Desktop: The Hunter tab. Built only from days that have history, so it fills in as you use START/COMPLETE.
+- 8.6 NEXT: Health Connect (steps/workouts).

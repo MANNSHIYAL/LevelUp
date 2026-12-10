@@ -28,7 +28,8 @@ class ReminderReceiver : BroadcastReceiver() {
         } catch (e: Exception) {
             return
         }
-        val block = Schedule.forDay(date.dayOfWeek).firstOrNull { it.id == blockId } ?: return
+        com.hunter.system.data.PlanHost.ensure(context)
+        val block = com.hunter.system.data.Plan.forDate(date).firstOrNull { it.id == blockId } ?: return
 
         val state = Store(context).load(System.currentTimeMillis(), LocalDate.now())
         if (Engine.keyOf(date, blockId) in state.done) return

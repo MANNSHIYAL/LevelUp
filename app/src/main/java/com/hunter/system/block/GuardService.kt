@@ -51,6 +51,7 @@ class GuardService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        com.hunter.system.data.PlanHost.ensure(this)
         LinkServer.ensureStarted(this)
         handler.removeCallbacks(tick)
         handler.post(tick)

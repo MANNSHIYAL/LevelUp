@@ -26,6 +26,42 @@ object Engine {
 
     private fun GameState.addLog(msg: String) = copy(log = (listOf(msg) + log).take(MAX_LOG))
 
+    /** Presses START on a quest: the exact time taken is measured from here. */
+    fun startQuest(s: GameState, block: Block, at: LocalDateTime): GameState {
+        if (block.locked) return s
+        val key = keyOf(at.toLocalDate(), block.id)
+        val nowMin = at.hour * 60 + at.minute
+        if (key in s.done || key in s.started || nowMin < block.startMin || nowMin >= block.endMin) return s
+        return s.copy(started = s.started + (key to ms(at))).addLog("Quest started: ${block.title}")
+    }
+
+    private fun GameState.record(r: QuestRecord) =
+        copy(history = (history + r).takeLast(MAX_HISTORY))
+
+    /** Only quests where doing it faster is honest effort. Study, meals, sleep and life blocks never qualify. */
+    fun earlyBonusEligible(b: Block) = !b.locked && b.pomodoros == 0 &&
+        b.category in setOf(Category.WAKE, Category.FITNESS, Category.PREP, Category.REVIEW)
+
+    const val EARLY_MIN_FRACTION = 0.4   // anything faster than this is not real effort
+    const val EARLY_MAX_FRACTION = 0.9   // must save at least 10% of the time
+    const val EARLY_MAX_PERCENT = 0.5    // best case: +50% XP
+
+    /** Share of the XP awarded as a bonus for finishing [seconds] into a quest planned for [plannedMin]. */
+    fun earlyBonusRate(b: Block, seconds: Int, timed: Boolean): Double {
+        if (!timed || !earlyBonusEligible(b) || b.durationMin <= 0) return 0.0
+        val frac = seconds / (b.durationMin * 60.0)
+        if (frac < EARLY_MIN_FRACTION || frac >= EARLY_MAX_FRACTION) return 0.0
+        return min(EARLY_MAX_PERCENT, 1.0 - frac)
+    }
+
+    /** What failing a quest costs, shown in the quest popup before it happens. */
+    data class PenaltyInfo(val title: String, val detail: String, val xpLoss: Int)
+
+    fun penaltyInfo(b: Block): PenaltyInfo {
+        val (title, detail) = penaltyFor(b)
+        return PenaltyInfo(title, detail, max(5, b.xp / 2))
+    }
+
     /** Clears a quest if its window is open and any required focus sessions are done. */
     fun completeQuest(s: GameState, block: Block, at: LocalDateTime): GameState {
         if (block.locked) return s
@@ -54,15 +90,27 @@ object Engine {
         }
         val note = if (buff > 0) " (spirits +${(buff * 100).roundToInt()}%)" else ""
 
+        val startedMs = s.started[key] ?: 0L
+        val finishedMs = ms(at)
+        val seconds = if (startedMs > 0L) max(0L, (finishedMs - startedMs) / 1000).toInt() else 0
+        val bonus = (gain * earlyBonusRate(block, seconds, startedMs > 0L)).roundToInt()
         var n = s.copy(
-            totalXp = s.totalXp + gain,
-            gold = s.gold + gold,
+            totalXp = s.totalXp + gain + bonus,
+            gold = s.gold + gold + bonus / 2,
             done = s.done + key,
+            started = s.started - key,
             statPoints = stats,
             spiritBond = bonds
         ).addLog("+$gain XP, +$gold gold: ${block.title}$note")
+            .record(
+                QuestRecord(
+                    date.toString(), block.id, block.title, block.category.name, block.durationMin,
+                    startedMs, finishedMs, seconds, gain, bonus, "DONE", block.startMin, block.endMin
+                )
+            )
+        if (bonus > 0) n = n.addLog("EARLY FINISH! +$bonus bonus XP for ${block.title}")
 
-        val quests = Schedule.forDay(date.dayOfWeek).filter { !it.locked }
+        val quests = Plan.questsFor(date)
         if (date.toString() !in n.bonusDays && quests.all { keyOf(date, it.id) in n.done }) {
             n = n.copy(
                 totalXp = n.totalXp + PERFECT_BONUS_XP,
@@ -127,7 +175,7 @@ object Engine {
 
         var d = maxOf(installDate, today.minusDays(7))
         while (!d.isAfter(today)) {
-            for (b in Schedule.forDay(d.dayOfWeek)) {
+            for (b in Plan.forDate(d)) {
                 if (b.locked) continue
                 val key = keyOf(d, b.id)
                 val endAt = d.atStartOfDay().plusMinutes(b.endMin.toLong())
@@ -153,7 +201,7 @@ object Engine {
         while (through.isBefore(yesterday) && guard < 30) {
             through = through.plusDays(1)
             guard++
-            val quests = Schedule.forDay(through.dayOfWeek).filter { !it.locked }
+            val quests = Plan.questsFor(through)
             val total = quests.sumOf { it.xp }
             val got = quests.filter { keyOf(through, it.id) in s.done }.sumOf { it.xp }
             val ok = total > 0 && got.toDouble() / total >= STREAK_THRESHOLD
@@ -175,7 +223,8 @@ object Engine {
         s = s.copy(
             done = s.done.filter { it.take(10) >= cutoff }.toSet(),
             settled = s.settled.filter { it.take(10) >= cutoff }.toSet(),
-            pomodoros = s.pomodoros.filterKeys { it.take(10) >= cutoff }
+            pomodoros = s.pomodoros.filterKeys { it.take(10) >= cutoff },
+            started = s.started.filterKeys { it.take(10) >= cutoff }
         )
         return s
     }
@@ -195,8 +244,15 @@ object Engine {
             spiritBond = bonds,
             totalXp = s.totalXp - lost,
             settled = s.settled + penalty.id,
-            penalties = s.penalties + penalty
+            penalties = s.penalties + penalty,
+            started = s.started - penalty.id
         ).addLog("QUEST FAILED: ${b.title}. -$lost XP. Penalty quest issued.")
+            .record(
+                QuestRecord(
+                    d.toString(), b.id, b.title, b.category.name, b.durationMin,
+                    0L, ms(endAt), 0, -lost, 0, "MISSED", b.startMin, b.endMin
+                )
+            )
     }
 
     private fun penaltyFor(b: Block): Pair<String, String> = when (b.category) {

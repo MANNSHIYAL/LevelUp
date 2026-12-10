@@ -206,6 +206,14 @@ handle('unpair', async () => {
   return true;
 });
 
+// The phone says it is not paired (app reinstalled or data cleared): drop our side too.
+handle('forget', async () => {
+  const { data } = conn();
+  delete data.phone;
+  save(data);
+  return true;
+});
+
 // ---------- window ----------
 function createWindow() {
   win = new BrowserWindow({

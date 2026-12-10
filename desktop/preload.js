@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('architect', {
   status: () => call('status'),
   apply: (cfg) => call('apply', cfg),
   unpair: () => call('unpair'),
+  forget: () => call('forget'),
   cancelEmergency: () => call('cancelEmergency'),
   onLocked: (cb) => ipcRenderer.on('arch:locked', () => cb()),
 });

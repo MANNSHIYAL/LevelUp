@@ -29,6 +29,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +60,7 @@ import java.time.format.DateTimeFormatter
 
 class QuestActions(
     val complete: (Block) -> Unit,
+    val start: (Block) -> Unit,
     val startFocus: (Block) -> Unit,
     val abandonFocus: () -> Unit,
     val clearPenalty: (String) -> Unit
@@ -83,8 +88,14 @@ fun QuestScreen(
     fun statusOf(b: Block) = b.status(nowMin, Engine.keyOf(today, b.id) in state.done)
     val doneCount = quests.count { Engine.keyOf(today, it.id) in state.done }
     val listState = rememberLazyListState()
+    var selectedId by remember { mutableStateOf<String?>(null) }
+    val selected = blocks.firstOrNull { it.id == selectedId }
+    if (selected != null) {
+        QuestDetailDialog(selected, now, state, pomo != null, actions) { selectedId = null }
+    }
 
     val headerCount = 1 + (if (pomo != null) 1 else 0) +
+        (if (com.hunter.system.data.Plan.plannedDay(today)?.dropped.orEmpty().isNotEmpty()) 1 else 0) +
         (if (state.penalties.isNotEmpty()) 1 + state.penalties.size else 0)
     LaunchedEffect(Unit) {
         val active = blocks.indexOfFirst { !it.locked && statusOf(it) == QuestStatus.ACTIVE }
@@ -121,6 +132,18 @@ fun QuestScreen(
             }
         }
 
+        val skipped = com.hunter.system.data.Plan.plannedDay(today)?.dropped.orEmpty()
+        if (skipped.isNotEmpty()) {
+            item {
+                Box(Modifier.padding(bottom = 16.dp)) {
+                    SystemPanel(accent = HunterColors.Gold) {
+                        PanelTitle("DAY REARRANGED", HunterColors.Gold)
+                        DimText("A special occasion left no room for: " + skipped.joinToString(", ") + ". They are skipped today with no penalty.")
+                    }
+                }
+            }
+        }
+
         if (pomo != null) {
             item {
                 Box(Modifier.padding(bottom = 16.dp)) { PomodoroPanel(pomo, blocks, now, actions) }
@@ -152,10 +175,12 @@ fun QuestScreen(
                 lineAbove = i > 0,
                 lineBelow = i < blocks.lastIndex
             ) {
-                when {
-                    block.locked -> LockedRow(block)
-                    active -> ActiveQuest(block, now, state.pomodoros[key] ?: 0, pomo != null, actions)
-                    else -> CompactQuest(block, st)
+                Box(Modifier.clickable { selectedId = block.id }) {
+                    when {
+                        block.locked -> LockedRow(block)
+                        active -> ActiveQuest(block, now, state.pomodoros[key] ?: 0, state.started[key], pomo != null, actions)
+                        else -> CompactQuest(block, st)
+                    }
                 }
             }
         }
@@ -205,7 +230,12 @@ private fun LockedRow(block: Block) {
     Column(Modifier.padding(top = 12.dp)) {
         Text(block.timeRange(), color = HunterColors.Dim, style = MaterialTheme.typography.labelSmall)
         Text(block.title, color = HunterColors.Dim, style = MaterialTheme.typography.titleMedium)
-        Text("Quests suspended", color = HunterColors.Dim.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium)
+        if (block.category == com.hunter.system.data.Category.OCCASION) {
+            Text(block.detail, color = HunterColors.Gold, style = MaterialTheme.typography.bodyMedium)
+            Text("Quests are rearranged around this.", color = HunterColors.Dim.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
+        } else {
+            Text("Quests suspended", color = HunterColors.Dim.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 
@@ -247,6 +277,7 @@ private fun ActiveQuest(
     block: Block,
     now: LocalDateTime,
     pomosDone: Int,
+    startedMs: Long?,
     focusRunning: Boolean,
     actions: QuestActions
 ) {
@@ -302,8 +333,13 @@ private fun ActiveQuest(
                 HunterButton("START FOCUS", HunterColors.Violet, enabled = !focusRunning, pulse = true) {
                     actions.startFocus(block)
                 }
+            } else if (startedMs == null) {
+                HunterButton("START QUEST", HunterColors.Neon, pulse = true) { actions.start(block) }
             } else {
-                HunterButton("CLEAR QUEST", HunterColors.Neon, pulse = true) { actions.complete(block) }
+                val el = (now.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() - startedMs) / 1000
+                Text(elapsedLabel(el), color = HunterColors.Green, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.width(10.dp))
+                HunterButton("COMPLETE", HunterColors.Green, pulse = true) { actions.complete(block) }
             }
         }
     }

@@ -21,7 +21,8 @@ enum class Category(val label: String, val stat: Stat?) {
     LEISURE("Life", Stat.SENSE),
     SLEEP("Recovery", Stat.VIT),
     OFFICE("Dungeon: Office", null),
-    CHORES("Chores", null)
+    CHORES("Chores", null),
+    OCCASION("Special Occasion", null)
 }
 
 /** One time slot of the day. Times are minutes since midnight. */
@@ -67,20 +68,32 @@ fun workoutFor(day: DayOfWeek): Pair<String, String> = when (day) {
     DayOfWeek.MONDAY -> "Push Day" to "Push-ups 4x15, pike push-ups 3x10, dips 3x12, plank 3x45s."
     DayOfWeek.TUESDAY -> "Pull Day" to "Pull-ups or rows 4x10, curls 3x12, reverse snow angels 3x15, dead hang 3x30s."
     DayOfWeek.WEDNESDAY -> "Leg Day" to "Squats 4x20, lunges 3x12 each leg, glute bridges 3x20, calf raises 3x25."
-    DayOfWeek.THURSDAY -> "Cardio + Core" to "20 min run or skipping, then leg raises 3x15, crunches 3x20, mountain climbers 3x40s."
+    DayOfWeek.THURSDAY -> "Core + Skipping" to "Skipping 3x2 min, then leg raises 3x15, crunches 3x20, mountain climbers 3x40s."
     DayOfWeek.FRIDAY -> "Full-Body Circuit" to "5 rounds: 12 burpees, 15 squats, 10 push-ups, 30s plank. Rest 60s between rounds."
     DayOfWeek.SATURDAY -> "Long Run / Cycle" to "45-60 min steady run, brisk walk-run or cycle. Finish with 10 min stretching."
     DayOfWeek.SUNDAY -> "Mobility + Core" to "30 min yoga or mobility flow, 15 min core circuit, 10 min foam rolling or stretching."
 }
 
+/** The morning run. Weekdays are 25 minutes including warm-up, Sunday is 30 easy minutes. */
+fun runFor(day: DayOfWeek): Pair<String, String> = when (day) {
+    DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY -> "Easy Run" to "25 min at a pace where you can still talk. 3 min brisk walk first. Walk-run if you need to, but keep moving."
+    DayOfWeek.TUESDAY -> "Interval Run" to "5 min easy jog, then 6 rounds of 1 min fast and 1 min easy, then 3 min cool-down walk."
+    DayOfWeek.THURSDAY -> "Tempo Run" to "5 min easy jog, 14 min steady and slightly uncomfortable, 6 min easy jog to cool down."
+    DayOfWeek.FRIDAY -> "Run + Strides" to "20 min easy run, then 4 strides of 20 seconds fast with walking recovery."
+    DayOfWeek.SATURDAY -> "Long Run" to "Covered by today's long training session."
+    DayOfWeek.SUNDAY -> "Easy Run" to "30 min easy jog or run-walk. Keep it relaxed, it is a recovery run."
+}
+
 private fun weekdayBlocks(day: DayOfWeek): List<Block> {
     val (wName, wDetail) = workoutFor(day)
+    val (rName, rDetail) = runFor(day)
     return listOf(
         Block("night_sleep", 0, t(5, 30), "Recovery Sleep", "Rest. Your body levels up while you sleep.", Category.SLEEP, 0, locked = true),
-        Block("wake", t(5, 30), t(5, 45), "Wake Up Ritual", "Out of bed on the first alarm. No snooze. Drink water, make the bed. Phone stays away from the bed.", Category.WAKE, 15),
-        Block("workout", t(5, 45), t(6, 30), "Training: $wName", wDetail, Category.FITNESS, 50),
-        Block("study_am", t(6, 30), t(7, 30), "Dawn Study (2 Pomodoros)", "25 min focus, 5 min break, 25 min focus. Phone in another room. Topic from your exam plan.", Category.STUDY, 50, pomodoros = 2),
-        Block("getready", t(7, 30), t(8, 0), "Shower & Get Ready", "Shower, dress, pack your bag, charge your phone.", Category.PREP, 10),
+        Block("wake", t(5, 30), t(5, 40), "Wake Up Ritual", "Out of bed on the first alarm. No snooze. Drink water, make the bed, put on your running shoes. Phone stays away from the bed.", Category.WAKE, 15),
+        Block("run", t(5, 40), t(6, 5), "Morning Run: $rName", rDetail, Category.FITNESS, 30),
+        Block("workout", t(6, 5), t(6, 45), "Training: $wName", wDetail, Category.FITNESS, 50),
+        Block("study_am", t(6, 45), t(7, 40), "Dawn Study (2 Pomodoros)", "25 min focus, 5 min break, 25 min focus. Phone in another room. Topic from your exam plan.", Category.STUDY, 50, pomodoros = 2),
+        Block("getready", t(7, 40), t(8, 0), "Shower & Get Ready", "Quick shower, dress, pack your bag, charge your phone.", Category.PREP, 10),
         Block("breakfast", t(8, 0), t(8, 30), "Breakfast + Day Intent", "Eat properly. Read your top 3 goals for today out loud.", Category.MEAL, 10),
         Block("office", t(8, 30), t(19, 30), "Dungeon: Office", "Quests suspended. Work hard. Social media stays sealed.", Category.OFFICE, 0, locked = true),
         Block("chores", t(19, 30), t(20, 30), "Fresh Up & Chores", "Free time for chores. Quests suspended.", Category.CHORES, 0, locked = true),
@@ -98,7 +111,12 @@ private fun weekendBlocks(day: DayOfWeek): List<Block> {
     return listOf(
         Block("night_sleep", 0, t(6, 0), "Recovery Sleep", "Rest. Your body levels up while you sleep.", Category.SLEEP, 0, locked = true),
         Block("wake", t(6, 0), t(6, 15), "Wake Up Ritual", "Out of bed on the first alarm. Water, make the bed, open the curtains.", Category.WAKE, 15),
-        Block("workout", t(6, 15), t(7, 15), "Training: $wName", wDetail, Category.FITNESS, 60),
+        *(if (sunday) arrayOf(
+            Block("run", t(6, 15), t(6, 45), "Morning Run: Easy Run", runFor(day).second, Category.FITNESS, 30),
+            Block("workout", t(6, 45), t(7, 15), "Training: $wName", "30 min yoga or mobility flow, then 10 min foam rolling or stretching.", Category.FITNESS, 40)
+        ) else arrayOf(
+            Block("workout", t(6, 15), t(7, 15), "Training: $wName", wDetail, Category.FITNESS, 60)
+        )),
         Block("breakfast", t(7, 15), t(8, 0), "Shower + Breakfast", "Shower and eat a real breakfast.", Category.MEAL, 10),
         Block("study1", t(8, 0), t(10, 0), "Deep Study I", "Four Pomodoros on your hardest subject. Phone in another room.", Category.STUDY, 80, pomodoros = 4),
         Block("walk", t(10, 0), t(10, 15), "Reset Walk", "Walk outside for 15 minutes. No phone.", Category.LEISURE, 5),

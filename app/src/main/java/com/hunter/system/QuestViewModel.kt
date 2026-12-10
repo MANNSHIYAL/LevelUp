@@ -24,6 +24,10 @@ class QuestViewModel(app: Application) : AndroidViewModel(app) {
 
     private val store = Store(app)
 
+    init {
+        com.hunter.system.data.PlanHost.ensure(app)
+    }
+
     private val _now = MutableStateFlow(LocalDateTime.now())
     val now: StateFlow<LocalDateTime> = _now
 
@@ -82,6 +86,11 @@ class QuestViewModel(app: Application) : AndroidViewModel(app) {
         update { Engine.completeQuest(it, block, at) }
     }
 
+    fun startQuest(block: Block) {
+        val at = LocalDateTime.now()
+        update { Engine.startQuest(it, block, at) }
+    }
+
     fun startFocus(block: Block) {
         if (_pomo.value != null) return
         val at = LocalDateTime.now()
@@ -90,6 +99,8 @@ class QuestViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         if (block.status(nowMin, key in s.done) != QuestStatus.ACTIVE) return
         if ((s.pomodoros[key] ?: 0) >= block.pomodoros) return
+        // The first focus session also starts the quest clock.
+        update { Engine.startQuest(it, block, at) }
         setPomo(PomodoroState(block.id, key, Phase.FOCUS, System.currentTimeMillis() + FOCUS_MS))
     }
 

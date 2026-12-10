@@ -49,7 +49,7 @@ object Reminders {
         var d = now.toLocalDate()
         val last = d.plusDays(DAYS_AHEAD)
         while (!d.isAfter(last)) {
-            for (b in Schedule.forDay(d.dayOfWeek)) {
+            for (b in com.hunter.system.data.Plan.forDate(d)) {
                 if (b.locked) continue
                 out.add(Alert(toMs(d, b.startMin - PRE_MINUTES), TYPE_PRE, b, d))
                 out.add(Alert(toMs(d, b.startMin), TYPE_START, b, d))
@@ -70,6 +70,7 @@ object Reminders {
 
     fun scheduleAll(ctx: Context) {
         val app = ctx.applicationContext
+        com.hunter.system.data.PlanHost.ensure(app)
         val am = app.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val now = LocalDateTime.now()
 

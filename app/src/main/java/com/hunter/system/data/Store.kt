@@ -70,6 +70,18 @@ class Store(context: Context) {
         o.put("spiritBond", intMapToJson(s.spiritBond))
         o.put("socialBonus", intMapToJson(s.socialBonus))
         o.put("log", JSONArray(s.log))
+        val st = JSONObject()
+        s.started.forEach { (k, v) -> st.put(k, v) }
+        o.put("started", st)
+        val hist = JSONArray()
+        s.history.forEach { r ->
+            hist.put(
+                JSONObject().put("d", r.date).put("b", r.blockId).put("t", r.title).put("c", r.category)
+                    .put("p", r.plannedMin).put("s", r.startedMs).put("f", r.finishedMs).put("n", r.seconds)
+                    .put("x", r.xp).put("o", r.bonusXp).put("r", r.result).put("a", r.startMin).put("e", r.endMin)
+            )
+        }
+        o.put("history", hist)
         val pens = JSONArray()
         s.penalties.forEach { p ->
             pens.put(
@@ -113,8 +125,38 @@ class Store(context: Context) {
             inventory = intMap(o.optJSONObject("inventory")),
             spiritBond = intMap(o.optJSONObject("spiritBond")),
             socialBonus = intMap(o.optJSONObject("socialBonus")),
-            log = stringList(o.optJSONArray("log"))
+            log = stringList(o.optJSONArray("log")),
+            started = longMap(o.optJSONObject("started")),
+            history = history(o.optJSONArray("history"))
         )
+    }
+
+    private fun longMap(o: JSONObject?): Map<String, Long> {
+        if (o == null) return emptyMap()
+        val out = HashMap<String, Long>()
+        val it = o.keys()
+        while (it.hasNext()) {
+            val k = it.next()
+            out[k] = o.getLong(k)
+        }
+        return out
+    }
+
+    private fun history(a: JSONArray?): List<QuestRecord> {
+        if (a == null) return emptyList()
+        return (0 until a.length()).mapNotNull { i ->
+            try {
+                val r = a.getJSONObject(i)
+                QuestRecord(
+                    r.getString("d"), r.getString("b"), r.getString("t"), r.getString("c"),
+                    r.getInt("p"), r.getLong("s"), r.getLong("f"), r.getInt("n"),
+                    r.getInt("x"), r.getInt("o"), r.getString("r"),
+                    r.optInt("a", 0), r.optInt("e", 0)
+                )
+            } catch (e: Exception) {
+                null
+            }
+        }
     }
 
     private fun stringList(a: JSONArray?): List<String> =

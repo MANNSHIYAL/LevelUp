@@ -23,6 +23,7 @@ import com.hunter.system.data.Block
 import com.hunter.system.data.Engine
 import com.hunter.system.data.GameState
 import com.hunter.system.data.Leveling
+import com.hunter.system.data.Plan
 import com.hunter.system.data.QuestStatus
 import com.hunter.system.data.Schedule
 import com.hunter.system.data.Spirits
@@ -51,7 +52,7 @@ fun StatusScreen(
     val quests = blocks.filter { !it.locked }
     fun done(b: Block) = Engine.keyOf(today, b.id) in state.done
     val earned = quests.filter { done(it) }.sumOf { it.xp }
-    val total = Schedule.totalXp(now.dayOfWeek)
+    val total = Plan.totalXp(today)
     val doneCount = quests.count { done(it) }
     val missed = quests.count { it.status(nowMin, done(it)) == QuestStatus.MISSED }
     val info = Leveling.info(state.totalXp)

@@ -326,3 +326,14 @@ input[type=range] { width: 100%; accent-color: var(--gold); }
 .wb i.g { background: linear-gradient(180deg, var(--good), #1f7a58); opacity: 1; box-shadow: 0 0 12px rgba(111,227,176,.4); }
 .wb i.y { background: linear-gradient(180deg, var(--gold-hi), var(--gold-dim)); opacity: 1; }
 .wb i.r { background: linear-gradient(180deg, var(--bad), #8a2234); opacity: 1; }
+
+.occ.past { opacity: .55; }
+.plan { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(232, 196, 108, .12); }
+.pl { display: flex; gap: 14px; padding: 4px 0; font-size: 12.5px; color: var(--dim); }
+.pl span { width: 150px; flex: none; }
+.pl b { font-weight: 500; color: var(--text); }
+.pl.oc b { color: var(--gold-hi); font-weight: 700; }
+.pl.lk b { color: var(--dim); }
+label.small { display: block; }
+label.small .in { margin-top: 4px; }
+input[type=date], input[type=time] { color-scheme: dark; }

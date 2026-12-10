@@ -12,6 +12,7 @@
     { id: 'apps', sp: '🐺', name: 'Sealed Apps', sub: 'Choose which apps the gate keeps shut' },
     { id: 'sites', sp: '🦉', name: 'Sealed Sites', sub: 'Choose which websites the gate keeps shut' },
     { id: 'decree', sp: '🐯', name: 'Decree', sub: 'The daily budget and the lock on the phone' },
+    { id: 'occasions', sp: '🦅', name: 'Occasions', sub: 'Special days the quests must bend around' },
     { id: 'hunter', sp: '🐻', name: 'The Hunter', sub: 'Level, spirits and today\'s quests' },
     { id: 'link', sp: '🦊', name: 'Link', sub: 'The bond between this machine and the phone' },
   ];
@@ -75,8 +76,9 @@
   }
   const call = async (fn, ...a) => { const r = await fn(...a); if (!r.ok) { const e = new Error(r.error); e.code = r.code; throw e; } return r.data; };
   const mm = (m) => { const h = Math.floor(m / 60) % 24, mi = m % 60, ap = h >= 12 ? 'PM' : 'AM'; return `${h % 12 || 12}:${String(mi).padStart(2, '0')} ${ap}`; };
-  const cfgOf = (st) => ({ apps: [...st.config.apps], sites: [...st.config.sites], budgetMin: st.config.budgetMin, tamperLock: !!st.config.tamperLock });
-  const same = (a, b) => JSON.stringify([[...a.apps].sort(), [...a.sites].sort(), a.budgetMin, a.tamperLock]) === JSON.stringify([[...b.apps].sort(), [...b.sites].sort(), b.budgetMin, b.tamperLock]);
+  const cfgOf = (st) => ({ apps: [...st.config.apps], sites: [...st.config.sites], budgetMin: st.config.budgetMin, tamperLock: !!st.config.tamperLock, occasions: (st.occasions || []).map((o) => ({ ...o })) });
+  const occKey = (a) => JSON.stringify([...(a.occasions || [])].sort((x, y) => x.id.localeCompare(y.id)));
+  const same = (a, b) => JSON.stringify([[...a.apps].sort(), [...a.sites].sort(), a.budgetMin, a.tamperLock]) === JSON.stringify([[...b.apps].sort(), [...b.sites].sort(), b.budgetMin, b.tamperLock]) && occKey(a) === occKey(b);
   const dirty = () => S.draft && S.base && !same(S.draft, S.base);
   function normSite(v) {
     let s = String(v || '').trim().toLowerCase();
@@ -158,11 +160,12 @@
   async function refresh(first) {
     try {
       const st = await call(A.status);
-      S.st = st; S.offline = null;
+      S.st = st; S.offline = null; S.stale = false;
       if (!S.draft || !dirty()) resetDraft();
       S.lastOk = Date.now();
     } catch (e) {
       S.offline = e.message;
+      S.stale = /not paired/i.test(e.message);
     }
     const a = document.activeElement;
     const typing = a && /INPUT|TEXTAREA/.test(a.tagName) && a.closest('#content');
@@ -180,14 +183,14 @@
         <div class="brand">${sigil('small')}<div><b>ARCHITECT</b><span>Gate controller</span></div></div>
         ${TABS.map((x) => `<button class="nav ${x.id === S.tab ? 'on' : ''}" data-tab="${x.id}"><span class="sp">${x.sp}</span>${x.name}${x.id === 'sanctum' && dirty() ? '<i class="dot"></i>' : ''}</button>`).join('')}
         <div class="grow"></div>
-        <div class="pill ${S.offline ? '' : 'on'}"><i></i>${S.offline ? 'Phone unreachable' : 'Phone linked · ' + esc(S.host)}</div>
+        <div class="pill ${S.offline ? '' : 'on'}"><i></i>${S.stale ? 'Bond forgotten by phone' : S.offline ? 'Phone unreachable' : 'Phone linked · ' + esc(S.host)}</div>
         <button class="btn ghost sm" id="lock">Lock sanctum</button>
       </aside>
       <section class="main">
         <header class="top"><div class="ttl"><h1>${t.name}</h1><p>${t.sub}</p></div>
           ${guardian ? `<div class="guardian"><span class="e">${guardian.emoji}</span><div><b>${esc(guardian.name)}</b>guards the gate · ${gOpen ? 'open' : 'sealed'}</div></div>` : ''}
         </header>
-        ${S.offline ? `<div class="offline"><b>UNREACHABLE</b><span>${esc(S.offline)}. The phone must be awake, on the same Wi-Fi, with the Hunter System running. Your draft is kept.</span><button class="btn sm ghost" id="retry">Retry</button></div>` : ''}
+        ${S.offline && !S.stale ? `<div class="offline"><b>UNREACHABLE</b><span>${esc(S.offline)}. The phone must be awake, on the same Wi-Fi, with the Hunter System running. Your draft is kept.</span><button class="btn sm ghost" id="retry">Retry</button></div>` : ''}
         <div class="content" id="content"></div>
         <div class="decree-bar" id="dbar"></div>
       </section></div>`;
@@ -206,8 +209,16 @@
       var restore = keep;
     }
     const c = $('#content');
+    if (S.stale) {
+      c.innerHTML = `<div class="panel bad rise"><h3 class="h" style="color:var(--bad)">The phone has forgotten this bond</h3>
+        <p>The phone is reachable but says it is <b>not paired</b>. This happens when the Hunter System was reinstalled or its data was cleared. The old bond on this machine is useless now.</p>
+        <p class="small dim">On the phone open the setup card, step 5 (Link desktop) to show a fresh code. Then press the button and bind again.</p>
+        <button class="btn" id="fg">Forget this phone and bind again</button></div>`;
+      $('#fg').onclick = async () => { await A.forget(); clearInterval(timer); S.st = null; S.draft = null; S.stale = false; S.offline = null; go('bind'); };
+      bar(); return;
+    }
     if (!S.st) { c.innerHTML = `<div class="empty">${S.offline ? 'Waiting for the phone…' : 'Summoning the gate…'}</div>`; bar(); return; }
-    ({ sanctum, apps, sites, decree, hunter, link }[S.tab])(c);
+    ({ sanctum, apps, sites, decree, occasions, hunter, link }[S.tab])(c);
     if (typeof restore === 'number') c.scrollTop = restore;
     bar();
   }
@@ -228,6 +239,10 @@
     n += d.sites.filter((x) => !b.sites.includes(x)).length + b.sites.filter((x) => !d.sites.includes(x)).length;
     if (d.budgetMin !== b.budgetMin) n++;
     if (d.tamperLock !== b.tamperLock) n++;
+    const bo = new Map((b.occasions || []).map((o) => [o.id, JSON.stringify(o)]));
+    const dd = new Map((d.occasions || []).map((o) => [o.id, JSON.stringify(o)]));
+    for (const [k, v] of dd) if (bo.get(k) !== v) n++;
+    for (const k of bo.keys()) if (!dd.has(k)) n++;
     return n;
   }
   async function proclaim() {
@@ -359,7 +374,71 @@
     $('#t').onchange = (e) => { d.tamperLock = e.target.checked; renderMain(); };
   }
 
+  // ---------- Occasions ----------
+  const toMin = (hhmm) => { const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; };
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const fromMin = (m) => `${pad2(Math.floor(m / 60) % 24)}:${pad2(m % 60)}`;
+  const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+  function occasions(c) {
+    const d = S.draft, t = todayStr();
+    const list = [...(d.occasions || [])].sort((a, b) => (a.date + fromMin(a.startMin)).localeCompare(b.date + fromMin(b.startMin)));
+    const upcoming = list.filter((o) => o.date >= t), past = list.filter((o) => o.date < t);
+    const plans = (S.st && S.st.plans) || {};
+    const known = new Set(((S.base && S.base.occasions) || []).map((o) => o.id));
+    const card = (o, dim) => {
+      const p = plans[o.date];
+      const preview = !dim && p && known.has(o.id) ? `<div class="plan"><div class="small dim" style="margin-bottom:6px">How that day looks now</div>${p.blocks.filter((b) => !(b.locked && !b.occasion && /sleep/i.test(b.title))).map((b) => `<div class="pl ${b.occasion ? 'oc' : b.locked ? 'lk' : ''}"><span>${mm(b.startMin)} – ${mm(b.endMin)}</span><b>${esc(b.title)}</b></div>`).join('')}
+        ${p.dropped.length ? `<p class="small" style="color:var(--bad);margin:8px 0 0">Skipped, no room left (no penalty): ${p.dropped.map(esc).join(', ')}</p>` : ''}</div>`
+        : (!dim && !known.has(o.id) ? '<p class="small dim" style="margin:10px 0 0">Press Proclaim to see how the phone rearranges this day.</p>' : '');
+      return `<div class="panel occ ${dim ? 'past' : ''}"><div style="display:flex;gap:14px;align-items:flex-start"><span class="e" style="font-size:30px">🦅</span>
+        <div style="flex:1;min-width:0"><b style="font-family:var(--display);letter-spacing:.1em;color:var(--gold-hi)">${esc(o.title)}</b>
+        <div class="small dim">${esc(o.date)} · ${mm(o.startMin)} – ${mm(o.endMin)}</div>${o.detail ? `<p class="small" style="margin:6px 0 0">${esc(o.detail)}</p>` : ''}</div>
+        <button class="btn danger sm" data-cancel="${esc(o.id)}">${dim ? 'Remove' : 'Cancel'}</button></div>${preview}</div>`;
+    };
+    c.innerHTML = `<div class="panel rise"><h3 class="h">Declare a special occasion</h3>
+      <p class="small dim" style="margin-top:-4px">The phone moves that day's quests into the remaining free time. If it cannot fit them all it shrinks them, and as a last resort skips the least important without penalty. Cancel the occasion and the day returns to normal.</p>
+      <div class="formgrid" style="max-width:none">
+        <input class="in" id="ot" maxlength="60" placeholder="Name, e.g. Sister's wedding">
+        <input class="in" id="od" maxlength="300" placeholder="Details (optional)">
+        <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr auto;gap:10px;align-items:end">
+          <label class="small dim">Date<input class="in" type="date" id="odate" min="${t}" value="${t}"></label>
+          <label class="small dim">From<input class="in" type="time" id="os" value="12:00"></label>
+          <label class="small dim">Until<input class="in" type="time" id="oe" value="15:00"></label>
+          <button class="btn" id="oadd">Add</button></div></div></div>
+      <div class="h" style="margin:26px 0 12px">Upcoming (${upcoming.length})</div>
+      <div class="stack">${upcoming.map((o) => card(o, false)).join('') || '<div class="empty">No special occasions are declared.</div>'}</div>
+      ${past.length ? `<div class="h" style="margin:26px 0 12px">Past</div><div class="stack">${past.map((o) => card(o, true)).join('')}</div>` : ''}`;
+    $('#oadd').onclick = () => {
+      const title = $('#ot').value.trim(), date = $('#odate').value, s = toMin($('#os').value), e = toMin($('#oe').value);
+      if (!title) return toast('Give the occasion a name.', 'bad');
+      if (!date || date < t) return toast('Pick today or a later date.', 'bad');
+      if (s == null || e == null || e - s < 5) return toast('The end must be at least 5 minutes after the start.', 'bad');
+      if (d.occasions.some((o) => o.date === date && o.startMin < e && o.endMin > s)) return toast('That overlaps another occasion on the same day.', 'bad');
+      d.occasions.push({ id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title, detail: $('#od').value.trim(), date, startMin: s, endMin: e });
+      renderMain();
+    };
+    c.querySelectorAll('[data-cancel]').forEach((b) => (b.onclick = () => {
+      const o = d.occasions.find((x) => x.id === b.dataset.cancel); if (!o) return;
+      confirmBox('Cancel this occasion?', `"${o.title}" on ${o.date}. After you proclaim, that day's quests return to their normal times.`, 'Cancel it', () => { d.occasions = d.occasions.filter((x) => x.id !== o.id); renderMain(); }, true);
+    }));
+  }
+
   // ---------- Hunter ----------
+  function reportPanel(r) {
+    if (!r) return '';
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const cls = (p) => (p < 0 ? 'na' : p >= 80 ? 'g' : p >= 50 ? 'y' : 'r');
+    const t = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    return `<div class="panel rise" style="margin-bottom:22px"><h3 class="h">Progress report · last ${r.days} days</h3>
+      <div class="cols3" style="margin-bottom:16px">
+        <div class="medal on"><b style="font-size:26px">${r.percent}%</b><small>completion</small></div>
+        <div class="medal"><b style="font-size:26px">${r.done} / ${r.missed}</b><small>cleared / missed</small></div>
+        <div class="medal"><b style="font-size:26px">${r.timed ? r.avgTimePercent + '%' : '—'}</b><small>of planned time (${r.timed} timed)</small></div></div>
+      <div class="weekbars" style="height:90px">${r.byWeekday.map((p, i) => `<div class="wb"><i class="${cls(p)}" style="height:${p < 0 ? 4 : Math.max(4, p)}%"></i><span>${days[i]}</span></div>`).join('')}</div>
+      ${r.categories.length ? `<div style="margin-top:18px">${r.categories.map((c) => `<div class="kv"><span>${esc(c.name)}${c.avgSeconds ? ` <small class="dim">· avg ${t(c.avgSeconds)} of ${c.avgPlannedMin} min</small>` : ''}</span><b>${c.percent}% <small class="dim">(${c.done}/${c.done + c.missed})</small></b></div>`).join('')}</div>` : ''}
+      <div style="margin-top:16px">${r.insights.map((x) => `<p class="small" style="margin:6px 0">• ${esc(x)}</p>`).join('')}</div></div>`;
+  }
+
   function weekPanel(w) {
     if (!w) return '';
     const col = { S: 'good', A: 'good', B: '', C: '', D: 'bad', F: 'bad' }[w.grade] || '';
@@ -382,6 +461,7 @@
         <div class="kv"><span>Streak</span><b>${p.streak} days</b></div><div class="kv"><span>Best streak</span><b>${p.bestStreak} days</b></div>
         <div class="kv"><span>Penalties pending</span><b>${p.penalties ? `<span class="chip bad">${p.penalties}</span>` : '<span class="chip good">none</span>'}</b></div></div></div>
     ${weekPanel(st.week)}
+    ${reportPanel(st.report)}
     <div class="panel rise"><h3 class="h">Spirit companions</h3><div class="cols6">${st.spirits.map((s) => `<div class="panel spirit ${s.awake ? '' : 'asleep'}"><span class="emo">${s.emoji}</span><b>${esc(s.name)}</b><span class="ti">${esc(s.title)}</span>${s.awake ? `<span class="chip">Bond ${s.level}</span><p class="small dim" style="margin:8px 0 0">+${s.buff}% XP buff</p>` : `<span class="chip dim">Sleeps until level ${s.unlockLevel}</span>`}</div>`).join('')}</div></div>
     <div class="panel rise" style="margin-top:22px"><h3 class="h">Today's quests</h3>${st.today.map((q) => `<div class="quest ${q.status === 'ACTIVE' || q.status === 'active' ? 'active' : ''}"><span class="t">${mm(q.startMin)} – ${mm(q.endMin)}</span><span class="n">${esc(q.title)}</span><span class="chip ${/done|complete/i.test(q.status) ? 'good' : /fail|miss/i.test(q.status) ? 'bad' : 'dim'}">${esc(String(q.status).toLowerCase())}</span></div>`).join('') || '<div class="empty">No quests today.</div>'}</div>`;
   }

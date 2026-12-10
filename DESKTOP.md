@@ -17,3 +17,6 @@ The phone's GATE tab is hidden with `FeatureFlags.GATE_TAB = false` (app/src/mai
 
 ## Honest limits
 Guard/VPN permissions can only be granted on the phone. Before linking, or with the tamper lock off, the Hunter can disable them. Emergency unlock on the phone takes 72 hours and can be cancelled from the PC. The phone must be awake and on the same network to be edited; Chrome "Secure DNS" can bypass the site filter.
+
+## Special occasions
+Occasions tab: name, date, from/until. After Proclaim the phone moves that day's quests into the remaining time (shrinking them if needed, skipping the least important without penalty as a last resort). Quests already done or over never move. Cancel an occasion and, after Proclaim, the day returns to normal. Social apps follow the daily budget during an occasion.
