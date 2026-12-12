@@ -38,6 +38,17 @@ class QuestViewModel(app: Application) : AndroidViewModel(app) {
     val pomo: StateFlow<PomodoroState?> = _pomo
 
     init {
+        // Steps and workouts from Health Connect, once a minute while the app is open.
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            com.hunter.system.health.Body.ensure(getApplication())
+            while (true) {
+                com.hunter.system.health.Body.refresh(getApplication())
+                delay(60_000)
+            }
+        }
+    }
+
+    init {
         update { Engine.settle(it, _now.value) }
         tickPomodoro(System.currentTimeMillis())
         viewModelScope.launch {

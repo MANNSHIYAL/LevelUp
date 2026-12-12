@@ -67,3 +67,11 @@ No Android SDK in the build sandbox, so the APK is built by GitHub Actions (`.gi
 - 8.4 DONE: desktop Occasions tab (add/cancel, preview of the rearranged day after Proclaim); phone validates (OccasionRules) and re-plans. Occasion windows count as free for the social gate (within budget).
 - 8.5 DONE: progress report (data/Report.kt, tested). Phone: LOG tab > REPORT. Desktop: The Hunter tab. Built only from days that have history, so it fills in as you use START/COMPLETE.
 - 8.6 NEXT: Health Connect (steps/workouts).
+
+## Step 9: Architect discontinued, everything on the phone (DONE)
+- Removed: desktop controller (moved to _archive/desktop-architect-discontinued, not built), PC link server, local VPN Web Shield, device-admin uninstall shield, tamper lock. No VPN, no device admin, no INTERNET permission.
+- GATE tab is back and editable on the phone: daily budget, sealed apps (searchable list of installed apps), sealed websites, and SPECIAL OCCASIONS sheet (add/cancel, day re-plans).
+- Websites are blocked by the Guard reading the address bar of Chrome, Samsung Internet, Firefox, Brave, Edge, Opera and DuckDuckGo. Other browsers are not covered.
+- Guard is the only system feature left (accessibility). Some banks refuse to open while any accessibility service is on: switch the Guard off while banking.
+- 8.6 DONE: Health Connect 1.1.0 (steps + workouts from Samsung Health) on the Status BODY card; FITNESS quest popups show recorded exercise minutes in the window.
+- NOTE: the fixed signing key (app/hunter-debug.keystore) lets new builds install over old ones.

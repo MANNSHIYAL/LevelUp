@@ -50,3 +50,7 @@ A Solo Leveling style life system: hourly quests, XP, ranks and (in later steps)
 Edit `app/src/main/java/com/hunter/system/data/Schedule.kt` to change any time or XP value.
 
 See `PROGRESS.md` for the build roadmap and `BUILD_APK.md` to get an installable APK.
+
+
+## Current design (after Step 9)
+All settings are on the phone (GATE tab). There is no desktop app and no VPN. See PROGRESS.md.

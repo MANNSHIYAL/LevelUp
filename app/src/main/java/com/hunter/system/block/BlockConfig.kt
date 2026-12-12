@@ -3,16 +3,11 @@ package com.hunter.system.block
 import android.content.Context
 import java.time.LocalDate
 
-/**
- * The blocking rules. The phone only READS these. In Step 6 the desktop controller becomes
- * the only thing that can write them (see [BlockStore.save]).
- */
+/** The blocking rules. They are edited on the GATE tab of the phone. */
 data class BlockConfig(
     val blockedApps: Set<String>,
     val blockedSites: Set<String>,
     val dailyBudgetMin: Int,
-    /** When true, the Settings pages for this app (uninstall, accessibility, admin) are sealed. */
-    val tamperLock: Boolean,
     val version: Int
 )
 
@@ -32,7 +27,7 @@ object BlockDefaults {
         "in.mohalla.video" to "Moj"
     )
 
-    /** Used by website blocking in Step 5. */
+    /** Websites blocked by the Guard when they are open in a supported browser. */
     val sites = setOf(
         "instagram.com", "facebook.com", "fb.com", "twitter.com", "x.com", "snapchat.com",
         "reddit.com", "pinterest.com", "tiktok.com", "sharechat.com", "threads.net"
@@ -50,18 +45,15 @@ object BlockStore {
             blockedApps = (p.getStringSet("apps", null) ?: BlockDefaults.apps.keys).toSet(),
             blockedSites = (p.getStringSet("sites", null) ?: BlockDefaults.sites).toSet(),
             dailyBudgetMin = p.getInt("budgetMin", BlockDefaults.DAILY_BUDGET_MIN),
-            tamperLock = p.getBoolean("tamperLock", false),
             version = p.getInt("version", 0)
         )
     }
 
-    /** Only the (future) desktop sync should call this. There is no phone screen that does. */
     fun save(ctx: Context, cfg: BlockConfig) {
         ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
             .putStringSet("apps", cfg.blockedApps)
             .putStringSet("sites", cfg.blockedSites)
             .putInt("budgetMin", cfg.dailyBudgetMin)
-            .putBoolean("tamperLock", cfg.tamperLock)
             .putInt("version", cfg.version)
             .apply()
     }

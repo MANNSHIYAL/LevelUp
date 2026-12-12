@@ -1,5 +1,5 @@
 <resources>
     <string name="app_name">Hunter System</string>
     <string name="guard_label">Hunter Guard</string>
-    <string name="guard_desc">Seals social media apps according to your Hunter System rules and counts your daily social media time.</string>
+    <string name="guard_desc">Seals social media apps and websites according to your Hunter System rules and counts your daily social media time. It only looks at which app is open and the address bar of supported browsers.</string>
 </resources>

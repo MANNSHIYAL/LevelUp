@@ -20,7 +20,6 @@ import com.hunter.system.R
 import com.hunter.system.data.GameState
 import com.hunter.system.data.PomodoroState
 import com.hunter.system.data.Store
-import com.hunter.system.link.LinkServer
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -52,7 +51,6 @@ class GuardService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         com.hunter.system.data.PlanHost.ensure(this)
-        LinkServer.ensureStarted(this)
         handler.removeCallbacks(tick)
         handler.post(tick)
     }
@@ -101,23 +99,15 @@ class GuardService : AccessibilityService() {
             return
         }
 
-        LinkServer.tick(this)
         val cfg = BlockStore.load(this)
 
-        // Until the uninstall shield is raised the setup is unfinished, so the lock must not
-        // close Android's "activate device admin" screen (it is in Settings and names this app).
-        if (cfg.tamperLock && pkg in TAMPER_PACKAGES && GuardStatus.isAdminActive(this)) {
-            val labels = listOf(getString(R.string.app_name), getString(R.string.guard_label), "Hunter Web Shield")
-            if (labels.any { root.findAccessibilityNodeInfosByText(it).isNotEmpty() }) {
-                showOverlay(
-                    "TAMPER LOCK",
-                    "Settings for the Hunter System are sealed by the Architect. Only the desktop controller can lift the lock."
-                )
-                return
-            }
+        // Either a blocked app is open, or a blocked website is open in a supported browser.
+        val what = when {
+            pkg in cfg.blockedApps -> "app"
+            pkg in BROWSER_URL_IDS && cfg.blockedSites.isNotEmpty() && blockedSiteOpen(root, pkg, cfg.blockedSites) -> "site"
+            else -> null
         }
-
-        if (pkg !in cfg.blockedApps) {
+        if (what == null) {
             removeOverlay()
             return
         }
@@ -133,6 +123,19 @@ class GuardService : AccessibilityService() {
             }
             is BlockPolicy.Verdict.Deny -> showOverlay(verdict.title, verdict.reason)
         }
+    }
+
+    /** Reads the browser's address bar and checks it against the blocked sites. */
+    private fun blockedSiteOpen(root: android.view.accessibility.AccessibilityNodeInfo, pkg: String, sites: Set<String>): Boolean {
+        val ids = BROWSER_URL_IDS[pkg] ?: return false
+        for (id in ids) {
+            val nodes = try { root.findAccessibilityNodeInfosByViewId(id) } catch (e: Exception) { emptyList() }
+            for (n in nodes) {
+                val host = hostOf(n.text?.toString() ?: continue) ?: continue
+                if (sites.any { host == it || host.endsWith(".$it") }) return true
+            }
+        }
+        return false
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -219,10 +222,29 @@ class GuardService : AccessibilityService() {
     }
 
     companion object {
-        private val TAMPER_PACKAGES = setOf(
-            // The package installers are not listed: they show the app's name when UPDATING it,
-            // and the uninstall shield already stops removal.
-            "com.android.settings"
+        /** Address bar view ids of common browsers. If a browser is missing here its sites are not blocked. */
+        private val BROWSER_URL_IDS = mapOf(
+            "com.android.chrome" to listOf("com.android.chrome:id/url_bar"),
+            "com.sec.android.app.sbrowser" to listOf(
+                "com.sec.android.app.sbrowser:id/location_bar_edit_text",
+                "com.sec.android.app.sbrowser:id/sbrowser_url_bar"
+            ),
+            "org.mozilla.firefox" to listOf("org.mozilla.firefox:id/mozac_browser_toolbar_url_view", "org.mozilla.firefox:id/url_bar_title"),
+            "com.brave.browser" to listOf("com.brave.browser:id/url_bar"),
+            "com.microsoft.emmx" to listOf("com.microsoft.emmx:id/url_bar"),
+            "com.opera.browser" to listOf("com.opera.browser:id/url_field"),
+            "com.duckduckgo.mobile.android" to listOf("com.duckduckgo.mobile.android:id/omnibarTextInput"),
+            "com.google.android.googlequicksearchbox" to listOf("com.google.android.googlequicksearchbox:id/url_bar")
         )
+
+        /** "https://m.instagram.com/x?y" or "instagram.com/x" to "m.instagram.com". Null if it is not an address. */
+        fun hostOf(text: String): String? {
+            var t = text.trim().lowercase()
+            if (t.isEmpty() || t.contains(' ')) return null
+            t = t.substringAfter("://")
+            t = t.substringBefore('/').substringBefore('?').substringBefore('#').substringBefore(':')
+            t = t.removePrefix("www.")
+            return if (t.contains('.') && t.length > 3) t else null
+        }
     }
 }

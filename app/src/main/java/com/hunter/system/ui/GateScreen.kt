@@ -1,12 +1,8 @@
 package com.hunter.system.ui
 
-import android.app.admin.DevicePolicyManager
 import android.content.Context
 import android.content.Intent
-import android.net.VpnService
 import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,9 +10,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,7 +34,6 @@ import com.hunter.system.block.BlockDefaults
 import com.hunter.system.block.BlockPolicy
 import com.hunter.system.block.BlockStore
 import com.hunter.system.block.GuardStatus
-import com.hunter.system.block.WebShield
 import com.hunter.system.data.GameState
 import com.hunter.system.data.PomodoroState
 import java.time.LocalDateTime
@@ -39,6 +44,24 @@ private fun launch(ctx: Context, intent: Intent) {
     } catch (e: Exception) {
         // Settings page not available on this phone.
     }
+}
+
+data class AppInfo(val pkg: String, val name: String)
+
+private fun launcherApps(ctx: Context): List<AppInfo> {
+    val pm = ctx.packageManager
+    val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    return pm.queryIntentActivities(i, 0)
+        .map { AppInfo(it.activityInfo.packageName, it.loadLabel(pm).toString()) }
+        .distinctBy { it.pkg }
+        .filter { it.pkg != ctx.packageName }
+}
+
+/** "https://www.Instagram.com/x" to "instagram.com". Null if it is not a website address. */
+fun normalizeSite(raw: String): String? {
+    var t = raw.trim().lowercase().substringAfter("://")
+    t = t.substringBefore('/').substringBefore('?').substringBefore('#').substringBefore(':').removePrefix("www.")
+    return if (Regex("^([a-z0-9-]+\\.)+[a-z]{2,}$").matches(t)) t else null
 }
 
 private fun installed(ctx: Context, pkg: String): Boolean = try {
@@ -53,23 +76,28 @@ fun GateScreen(
     now: LocalDateTime,
     state: GameState,
     pomo: PomodoroState?,
+    onOpenOccasions: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val ctx = LocalContext.current
-    val cfg: BlockConfig = BlockStore.load(ctx)
+    var cfg: BlockConfig by remember { mutableStateOf(BlockStore.load(ctx)) }
+    fun change(n: BlockConfig) {
+        val saved = n.copy(version = n.version + 1)
+        BlockStore.save(ctx, saved)
+        cfg = saved
+    }
     val guardOn = GuardStatus.isGuardEnabled(ctx)
-    val adminOn = GuardStatus.isAdminActive(ctx)
-    val shieldOn = WebShield.active
+    var appQuery by remember { mutableStateOf("") }
+    var showAllApps by remember { mutableStateOf(false) }
+    var siteText by remember { mutableStateOf("") }
+    var siteError by remember { mutableStateOf("") }
+    val catalog = remember { launcherApps(ctx) }
     val usedMs = BlockStore.usedMs(ctx)
     val budget = BlockPolicy.budgetMin(cfg, state, now.toLocalDate())
     val usedMin = usedMs / 60_000L
     val leftMin = (budget - usedMin).coerceAtLeast(0)
     val verdict = BlockPolicy.check(cfg, state, pomo, now, usedMs)
     val open = verdict is BlockPolicy.Verdict.Allow
-
-    val vpnLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        WebShield.startIfPermitted(ctx)
-    }
 
     LazyColumn(
         modifier = modifier.padding(horizontal = 16.dp),
@@ -121,79 +149,121 @@ fun GateScreen(
 
         item {
             StaggerIn(2) {
-                val ok = guardOn && adminOn && shieldOn
-                SystemPanel(accent = if (ok) HunterColors.Green else HunterColors.Danger, pulse = !ok) {
-                    PanelTitle("DEFENSES", if (ok) HunterColors.Green else HunterColors.Danger)
-                    Spacer(Modifier.height(10.dp))
-
-                    Text("Apps: " + if (guardOn) "SEALED" else "NOT PROTECTED", color = if (guardOn) HunterColors.Green else HunterColors.Danger, style = MaterialTheme.typography.titleMedium)
+                SystemPanel(accent = if (guardOn) HunterColors.Green else HunterColors.Danger, pulse = !guardOn) {
+                    PanelTitle("GUARD", if (guardOn) HunterColors.Green else HunterColors.Danger)
+                    Spacer(Modifier.height(8.dp))
+                    Text(if (guardOn) "ON: apps and websites are enforced" else "OFF: nothing is blocked", color = if (guardOn) HunterColors.Green else HunterColors.Danger, style = MaterialTheme.typography.titleMedium)
                     if (!guardOn) {
-                        DimText("Open Accessibility, find Hunter Guard and switch it on. It only sees which app is open.")
+                        DimText("Open Accessibility, find Hunter Guard and switch it on. It only sees which app is open and the browser's address bar.")
                         Spacer(Modifier.height(6.dp))
                         HunterButton("TURN ON GUARD", HunterColors.Neon) {
                             launch(ctx, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
-
-                    Text("Websites: " + if (shieldOn) "SEALED" else "NOT PROTECTED", color = if (shieldOn) HunterColors.Green else HunterColors.Danger, style = MaterialTheme.typography.titleMedium)
-                    if (!shieldOn) {
-                        DimText("Starts a local VPN that only filters website lookups. Your traffic is not sent to anyone.")
-                        Spacer(Modifier.height(6.dp))
-                        HunterButton("ENABLE WEB SHIELD", HunterColors.Violet) {
-                            val i = VpnService.prepare(ctx)
-                            if (i != null) vpnLauncher.launch(i) else WebShield.start(ctx)
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-
-                    Text("Uninstall shield: " + if (adminOn) "ON" else "OFF", color = if (adminOn) HunterColors.Green else HunterColors.Danger, style = MaterialTheme.typography.titleMedium)
-                    if (!adminOn) {
-                        DimText("Stops the app from being uninstalled on a weak moment.")
-                        Spacer(Modifier.height(6.dp))
-                        HunterButton("RAISE SHIELD", HunterColors.Gold) {
-                            launch(
-                                ctx,
-                                Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
-                                    .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, GuardStatus.adminComponent(ctx))
-                                    .putExtra(
-                                        DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                                        "Prevents the Hunter System from being uninstalled on a weak moment."
-                                    )
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    DimText(
-                        if (cfg.tamperLock) "Tamper lock: ON. Settings for this app are sealed."
-                        else "Tamper lock: OFF. Until the desktop controller arrives (Step 6) you can still switch these off in Settings. That is on you, Hunter."
-                    )
+                    Spacer(Modifier.height(6.dp))
+                    DimText("Nothing here is locked. You can turn the Guard off in Android settings any time, for example while using a bank app.")
                 }
             }
         }
 
         item {
             StaggerIn(3) {
-                Column {
-                    Text("SEALED APPS", color = HunterColors.Violet, style = MaterialTheme.typography.labelLarge)
-                    Spacer(Modifier.height(8.dp))
-                    BlockDefaults.apps.filterKeys { it in cfg.blockedApps }.forEach { (pkg, name) ->
-                        val here = installed(ctx, pkg)
-                        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(name, style = MaterialTheme.typography.bodyLarge, color = if (here) HunterColors.Text else HunterColors.Dim)
-                            Text(
-                                if (here) "SEALED" else "not installed",
-                                color = if (here) HunterColors.Danger else HunterColors.Dim,
-                                style = MaterialTheme.typography.labelSmall
-                            )
+                SystemPanel(accent = HunterColors.Gold) {
+                    PanelTitle("DAILY BUDGET", HunterColors.Gold)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        TextButton(onClick = { change(cfg.copy(dailyBudgetMin = (cfg.dailyBudgetMin - 5).coerceAtLeast(0))) }) {
+                            Text("−5", style = MaterialTheme.typography.titleLarge, color = HunterColors.Gold)
+                        }
+                        Text("${cfg.dailyBudgetMin} min", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 18.dp))
+                        TextButton(onClick = { change(cfg.copy(dailyBudgetMin = (cfg.dailyBudgetMin + 5).coerceAtMost(240))) }) {
+                            Text("+5", style = MaterialTheme.typography.titleLarge, color = HunterColors.Gold)
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Text("SEALED WEBSITES", color = HunterColors.Violet, style = MaterialTheme.typography.labelLarge)
-                    Spacer(Modifier.height(6.dp))
-                    DimText(cfg.blockedSites.sorted().joinToString("  ·  "))
+                    DimText("Zero seals the gate completely. Perfect days add bonus minutes on top.")
+                }
+            }
+        }
+
+        item {
+            StaggerIn(4) {
+                SystemPanel(accent = HunterColors.Violet) {
+                    PanelTitle("SEALED APPS (${cfg.blockedApps.size})", HunterColors.Violet)
+                    OutlinedTextField(
+                        value = appQuery, onValueChange = { appQuery = it }, singleLine = true,
+                        label = { Text("Search apps") }, modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Switch(checked = showAllApps, onCheckedChange = { showAllApps = it })
+                        Spacer(Modifier.width(8.dp))
+                        DimText(if (showAllApps) "Showing every app" else "Showing sealed and known distractions")
+                    }
+                }
+            }
+        }
+        val q = appQuery.trim().lowercase()
+        val shown = catalog.filter {
+            (showAllApps || it.pkg in cfg.blockedApps || it.pkg in BlockDefaults.apps) &&
+                (q.isEmpty() || it.name.lowercase().contains(q))
+        }.sortedWith(compareByDescending<AppInfo> { it.pkg in cfg.blockedApps }.thenBy { it.name.lowercase() })
+        items(shown, key = { it.pkg }) { app ->
+            val on = app.pkg in cfg.blockedApps
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(app.name, color = if (on) HunterColors.Danger else HunterColors.Text, style = MaterialTheme.typography.bodyLarge)
+                    DimText(app.pkg)
+                }
+                Switch(
+                    checked = on,
+                    onCheckedChange = { want ->
+                        change(cfg.copy(blockedApps = if (want) cfg.blockedApps + app.pkg else cfg.blockedApps - app.pkg))
+                    }
+                )
+            }
+        }
+
+        item {
+            SystemPanel(accent = HunterColors.Violet) {
+                PanelTitle("SEALED WEBSITES (${cfg.blockedSites.size})", HunterColors.Violet)
+                DimText("Blocked when open in Chrome, Samsung Internet, Firefox, Brave, Edge, Opera or DuckDuckGo, including subdomains.")
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = siteText, onValueChange = { siteText = it; siteError = "" }, singleLine = true,
+                        label = { Text("instagram.com") }, modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    HunterButton("SEAL", HunterColors.Violet) {
+                        val n = normalizeSite(siteText)
+                        if (n == null) siteError = "That is not a website address."
+                        else {
+                            change(cfg.copy(blockedSites = cfg.blockedSites + n))
+                            siteText = ""
+                        }
+                    }
+                }
+                if (siteError.isNotEmpty()) Text(siteError, color = HunterColors.Danger, style = MaterialTheme.typography.labelSmall)
+                Spacer(Modifier.height(8.dp))
+                cfg.blockedSites.sorted().forEach { site ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(site, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                        TextButton(onClick = { change(cfg.copy(blockedSites = cfg.blockedSites - site)) }) {
+                            Text("✕", color = HunterColors.Danger)
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            StaggerIn(5) {
+                SystemPanel(accent = HunterColors.Gold) {
+                    PanelTitle("SPECIAL OCCASIONS", HunterColors.Gold)
+                    DimText("Weddings, trips, exams of friends: tell the System and it moves the day's quests around. Cancel it and the day returns to normal.")
                     Spacer(Modifier.height(8.dp))
-                    DimText("There is no button here to edit these lists or the ${cfg.dailyBudgetMin} min budget (rules v${cfg.version}). Only the desktop controller will be able to.")
+                    HunterButton("MANAGE OCCASIONS", HunterColors.Gold, onClick = onOpenOccasions)
                 }
             }
         }
@@ -203,7 +273,6 @@ fun GateScreen(
                 Column {
                     ReminderPanel()
                     Spacer(Modifier.height(8.dp))
-                    DimText("Web Shield note: if a website still opens, turn off \"Secure DNS\" in Chrome's settings and set Android's Private DNS to Automatic or Off. Those features can hide lookups from the filter.")
                 }
             }
         }

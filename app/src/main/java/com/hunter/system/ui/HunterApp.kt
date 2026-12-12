@@ -75,6 +75,7 @@ fun HunterApp(vm: QuestViewModel = viewModel()) {
     var tabIdx by rememberSaveable { mutableIntStateOf(0) }
     var splash by rememberSaveable { mutableStateOf(true) }
     var showSetup by remember { mutableStateOf(false) }
+    var showOccasions by remember { mutableStateOf(false) }
     var setupChecked by rememberSaveable { mutableStateOf(false) }
 
     // The GATE tab only exists while FeatureFlags.GATE_TAB is on. Its code is untouched.
@@ -99,7 +100,9 @@ fun HunterApp(vm: QuestViewModel = viewModel()) {
             if (SetupChecks.missing(ctx).isNotEmpty()) showSetup = true
         }
     }
-    BackHandler(enabled = showSetup) { showSetup = false }
+    BackHandler(enabled = showSetup || showOccasions) {
+        if (showOccasions) showOccasions = false else showSetup = false
+    }
 
     // Level-up popup. The first value seen is the starting level, so nothing pops on launch.
     val info = Leveling.info(state.totalXp)
@@ -160,7 +163,7 @@ fun HunterApp(vm: QuestViewModel = viewModel()) {
                                 Tab.QUESTS -> QuestScreen(now, blocks, state, pomo, actions, m)
                                 Tab.REVIEW -> ReviewScreen(now.toLocalDate(), state, m)
                                 Tab.SPIRITS -> SpiritScreen(state, m)
-                                Tab.GATE -> GateScreen(now, state, pomo, m)
+                                Tab.GATE -> GateScreen(now, state, pomo, { showOccasions = true }, m)
                                 Tab.SHOP -> ShopScreen(state, onBuy = { vm.buy(it) }, onUse = { vm.use(it) }, modifier = m)
                             }
                         }
@@ -176,6 +179,13 @@ fun HunterApp(vm: QuestViewModel = viewModel()) {
                 exit = fadeOut(tween(150))
             ) {
                 SetupSheet(now) { showSetup = false }
+            }
+            AnimatedVisibility(
+                visible = showOccasions,
+                enter = fadeIn(tween(250)) + slideInVertically(tween(250)) { it / 10 },
+                exit = fadeOut(tween(150))
+            ) {
+                OccasionsSheet { showOccasions = false }
             }
             cheer?.let { c ->
                 Celebration(c.title, c.sub, HunterColors.Gold) { cheer = null }

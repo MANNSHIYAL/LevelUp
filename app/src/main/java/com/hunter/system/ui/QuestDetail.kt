@@ -16,6 +16,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -133,6 +135,19 @@ fun QuestDetailDialog(
                     Text(pen.detail, style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(4.dp))
                     DimText("Do the penalty before the next day ends or the loss doubles to -${pen.xpLoss * 2} XP.")
+                }
+
+                if (block.category == com.hunter.system.data.Category.FITNESS) {
+                    val bodySnap by com.hunter.system.health.Body.snapshot.collectAsState()
+                    if (bodySnap.granted) {
+                        val mins = com.hunter.system.health.Body.exerciseMinutesIn(today, block.startMin, block.endMin)
+                        Section("SAMSUNG HEALTH", HunterColors.Violet) {
+                            Text(
+                                if (mins > 0) "✔ $mins min of exercise was recorded in this window." else "No workout recorded in this window yet.",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
                 }
 
                 if (startedMs != null && !done) {

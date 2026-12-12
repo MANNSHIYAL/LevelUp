@@ -110,8 +110,9 @@ fun StatusScreen(
             }
         }
 
-        // Setup / link status. The full Gate lives on the desktop Architect.
-        item { StaggerIn(2) { LinkCard(now, onOpenSetup) } }
+        // Guard status, then steps and workouts.
+        item { StaggerIn(2) { GuardCard(onOpenSetup) } }
+        item { StaggerIn(2) { BodyCard() } }
 
         // Today's mission with a progress ring.
         item {
